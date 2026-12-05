@@ -451,7 +451,7 @@ const APT_NAMES = {
   "2eme": "Appartement 2ème étage"
 };
 
-async function sendResaNotification({ apt, nom, email, phone, start, end, adults, children, pets, message }) {
+async function sendResaNotification({ apt, nom, email, phone, start, end, adults, children, pets, message, ccEmail }) {
   try {
     await loadEmailJS();
     const fmtDate = d => d ? d.split("-").reverse().join("/") : "—";
@@ -466,6 +466,8 @@ async function sendResaNotification({ apt, nom, email, phone, start, end, adults
       children,
       pets:       pets ? "Oui" : "Non",
       message:    message || "—",
+      // Copie au locataire : le champ CC du template EmailJS doit valoir {{cc_email}}
+      cc_email:   ccEmail || "",
     });
     console.log("Notification email envoyée.");
   } catch (err) {
@@ -522,7 +524,9 @@ export function initResaForms() {
         });
 
         // Notification email (non bloquante)
-        sendResaNotification({ apt, nom, email, phone, start, end, adults, children, pets, message });
+        // Le locataire est mis en copie uniquement depuis les pages appartement (rdc/2eme)
+        const ccEmail = form.dataset.apt ? email : "";
+        sendResaNotification({ apt, nom, email, phone, start, end, adults, children, pets, message, ccEmail });
 
         const msgs = { fr: "Demande envoyée ! Nous vous répondrons au plus vite.", en: "Request sent! We'll get back to you as soon as possible.", it: "Richiesta inviata! Vi risponderemo al più presto." };
         showToast(msgs[lang] || msgs.fr, "success");
