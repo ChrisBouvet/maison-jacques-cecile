@@ -309,6 +309,8 @@
 
 .btn-edit { border-color: var(--bleu-alpin); color: var(--bleu-alpin); }
 .btn-edit:hover { background: rgba(44,74,110,0.08); }
+.btn-whatsapp { border-color: #25D366; color: #128C7E; }
+.btn-whatsapp:hover { background: #E7F8EE; }
 
 /* ── CHECKBOX FORM GROUP (animal de compagnie) ── */
 .form-group-checkbox label {

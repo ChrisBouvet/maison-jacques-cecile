@@ -582,6 +582,7 @@ function renderTable(resas) {
           ${r.statut==="en_attente"?`
             <button onclick="validateResa('${r.id}')" class="btn-action btn-confirm" title="Valider">✓</button>
             <button onclick="refuseResa('${r.id}')" class="btn-action btn-refuse" title="Refuser">✗</button>`:""}
+          ${r.phone?`<button onclick="whatsappResa('${r.id}')" class="btn-action btn-whatsapp" title="Écrire sur WhatsApp">💬</button>`:""}
           <button onclick="editResa('${r.id}')" class="btn-action btn-edit" title="Modifier">✎</button>
           <button onclick="deleteResa('${r.id}')" class="btn-action btn-delete" title="Supprimer">🗑</button>
         </div>
@@ -620,6 +621,42 @@ window.validateResa = async id => {
   try { await updateReservation(id,{statut}); showToast("Réservation validée !","success"); }
   catch { showToast("Erreur.","error"); }
 };
+// ── WHATSAPP ──
+// Ouvre la conversation du locataire (appli ou WhatsApp Web) avec un message pré-rédigé
+// dans sa langue (champ "lang" enregistré par le formulaire du site, français par défaut).
+// Noms avec leur préposition ("de l'…", "du …") pour s'insérer tels quels dans la phrase
+const WA_APT_NAMES = {
+  fr: { rdc: "de l'appartement du rez-de-chaussée", "2eme": "de l'appartement du 2e étage", famille: "du 1er étage" },
+  en: { rdc: "of the ground-floor apartment", "2eme": "of the 2nd-floor apartment", famille: "of the 1st floor" },
+  it: { rdc: "dell'appartamento al piano terra", "2eme": "dell'appartamento al 2° piano", famille: "del 1° piano" }
+};
+const WA_MESSAGES = {
+  fr: (nom, apt, start, end) => `Bonjour${nom ? " " + nom : ""}, ici Jacques & Cécile, de la Maison Jacques & Cécile à Montgenèvre. Nous vous écrivons au sujet de votre réservation ${apt} du ${start} au ${end}.`,
+  en: (nom, apt, start, end) => `Hello${nom ? " " + nom : ""}, this is Jacques & Cécile from Maison Jacques & Cécile in Montgenèvre. We are writing about your booking ${apt} from ${start} to ${end}.`,
+  it: (nom, apt, start, end) => `Buongiorno${nom ? " " + nom : ""}, siamo Jacques & Cécile della Maison Jacques & Cécile a Montgenèvre. Le scriviamo riguardo alla sua prenotazione ${apt} dal ${start} al ${end}.`
+};
+
+// Numéro au format attendu par wa.me : indicatif + numéro, chiffres seuls.
+// Les numéros français (06 12 34 56 78) sont convertis en 33612345678.
+function toWhatsAppNumber(phone) {
+  let p = (phone||"").replace(/[\s.\-()\/]/g, "");
+  if (p.startsWith("00")) p = "+" + p.slice(2);
+  if (/^0[1-9]\d{8}$/.test(p)) p = "+33" + p.slice(1);
+  return /^\+\d{8,15}$/.test(p) ? p.slice(1) : null;
+}
+
+window.whatsappResa = id => {
+  const r = (window._reservationsCache||[]).find(x=>x.id===id);
+  if (!r) return;
+  const number = toWhatsAppNumber(r.phone);
+  if (!number) { showToast("Numéro non reconnu : ajoutez l'indicatif du pays (ex. +39…).","error"); return; }
+  const lang = WA_MESSAGES[r.lang] ? r.lang : "fr";
+  const nom  = (r.nom||r.tenant||"").trim();
+  const apt  = WA_APT_NAMES[lang][r.apt] || APT_LABELS[r.apt] || r.apt;
+  const text = WA_MESSAGES[lang](nom, apt, fmt(r.start), fmt(r.end));
+  window.open(`https://wa.me/${number}?text=${encodeURIComponent(text)}`, "_blank", "noopener");
+};
+
 window.refuseResa = async id => {
   if (!confirm("Refuser cette réservation ?")) return;
   try { await updateReservation(id,{statut:"refusee"}); showToast("Refusée."); }

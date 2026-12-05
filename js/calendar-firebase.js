@@ -520,7 +520,8 @@ export function initResaForms() {
           apt, nom, email, phone, start, end, adults, children, pets, message,
           statut: "en_attente",
           type: "locataire",
-          origine: "site web"
+          origine: "site web",
+          lang
         });
 
         // Notification email (non bloquante)
