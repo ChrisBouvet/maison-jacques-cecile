@@ -437,7 +437,7 @@ import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChang
 import { getFirestore, collection, addDoc, getDocs, doc, updateDoc, deleteDoc,
          query, orderBy, onSnapshot, where }
                                 from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-import { subscribeAll, subscribePeriodesStore, isRangeFermee, linkArrivalDeparture }
+import { subscribeAll, subscribePeriodesStore, isRangeFermee, linkArrivalDeparture, sendEmail }
                                 from "../js/calendar-firebase.js";
 import { addReservation, updateReservation, deleteReservation,
          addPeriodeFermee, deletePeriodeFermee,
@@ -614,12 +614,83 @@ document.addEventListener("click", e => {
   if (!isNaN(page)) { _currentPage = page; renderTable(window._reservationsCache||[]); }
 });
 
+// ── EMAIL DE CONFIRMATION ──
+// Template EmailJS dédié : To = {{to_email}}, CC = adresse des propriétaires.
+// Tout le texte est passé en variables, dans la langue du locataire (français par défaut).
+const EMAILJS_CONFIRM_TEMPLATE_ID = "template_fi0ik6n";
+const CONFIRM_APT_NAMES = {
+  fr: { rdc: "Appartement du rez-de-chaussée", "2eme": "Appartement du 2e étage" },
+  en: { rdc: "Ground-floor apartment", "2eme": "2nd-floor apartment" },
+  it: { rdc: "Appartamento al piano terra", "2eme": "Appartamento al 2° piano" }
+};
+const CONFIRM_TEXTS = {
+  fr: {
+    mail_subject:    "Confirmation de votre réservation",
+    mail_greeting:   "Bonjour",
+    mail_intro:      "Nous avons le plaisir de vous confirmer votre réservation à la Maison Jacques & Cécile, à Montgenèvre.",
+    mail_recap:      "Votre séjour",
+    label_apt:       "Logement",
+    label_arrival:   "Arrivée",
+    label_departure: "Départ",
+    label_adults:    "Adultes",
+    label_children:  "Enfants",
+    mail_next:       "Nous reviendrons vers vous avant votre arrivée pour les informations pratiques. Pour toute question, il vous suffit de répondre à cet email.",
+    mail_signoff:    "À très bientôt,"
+  },
+  en: {
+    mail_subject:    "Your booking is confirmed",
+    mail_greeting:   "Hello",
+    mail_intro:      "We are pleased to confirm your booking at Maison Jacques & Cécile in Montgenèvre.",
+    mail_recap:      "Your stay",
+    label_apt:       "Accommodation",
+    label_arrival:   "Arrival",
+    label_departure: "Departure",
+    label_adults:    "Adults",
+    label_children:  "Children",
+    mail_next:       "We will get back to you before your arrival with practical information. If you have any questions, simply reply to this email.",
+    mail_signoff:    "See you soon,"
+  },
+  it: {
+    mail_subject:    "Conferma della sua prenotazione",
+    mail_greeting:   "Buongiorno",
+    mail_intro:      "Siamo lieti di confermarle la prenotazione presso la Maison Jacques & Cécile a Montgenèvre.",
+    mail_recap:      "Il suo soggiorno",
+    label_apt:       "Alloggio",
+    label_arrival:   "Arrivo",
+    label_departure: "Partenza",
+    label_adults:    "Adulti",
+    label_children:  "Bambini",
+    mail_next:       "Ci rimetteremo in contatto prima del suo arrivo per le informazioni pratiche. Per qualsiasi domanda, basta rispondere a questa email.",
+    mail_signoff:    "A presto,"
+  }
+};
+
+function sendConfirmationEmail(r) {
+  const lang = CONFIRM_TEXTS[r.lang] ? r.lang : "fr";
+  return sendEmail(EMAILJS_CONFIRM_TEMPLATE_ID, {
+    ...CONFIRM_TEXTS[lang],
+    to_email:  r.email,
+    nom:       (r.nom||r.tenant||"").trim(),
+    apt_label: CONFIRM_APT_NAMES[lang][r.apt] || r.apt,
+    arrival:   fmt(r.start),
+    departure: fmt(r.end),
+    adults:    r.adults || "1",
+    children:  r.children || "0"
+  });
+}
+
 // ── ACTIONS ──
 window.validateResa = async id => {
   const r = (window._reservationsCache||[]).find(x=>x.id===id);
   const statut = (r&&r.apt==="famille") ? "famille" : "confirmee";
-  try { await updateReservation(id,{statut}); showToast("Réservation validée !","success"); }
-  catch { showToast("Erreur.","error"); }
+  // Email au locataire uniquement pour les appartements loués, si une adresse est renseignée
+  const notify = EMAILJS_CONFIRM_TEMPLATE_ID && r && (r.apt==="rdc"||r.apt==="2eme") && r.email;
+  if (notify && !confirm(`Confirmer la réservation et envoyer l'email de confirmation à ${r.email} ?`)) return;
+  try { await updateReservation(id,{statut}); }
+  catch { showToast("Erreur.","error"); return; }
+  if (!notify) { showToast("Réservation validée !","success"); return; }
+  try { await sendConfirmationEmail(r); showToast(`Réservation validée, email envoyé à ${r.email}.`,"success"); }
+  catch (err) { console.warn("EmailJS error :", err); showToast("Réservation validée, mais l'email n'a pas pu être envoyé.","error"); }
 };
 // ── WHATSAPP ──
 // Ouvre la conversation du locataire (appli ou WhatsApp Web) avec un message pré-rédigé

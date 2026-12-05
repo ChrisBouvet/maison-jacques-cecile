@@ -445,6 +445,12 @@ function loadEmailJS() {
   });
 }
 
+// Envoi générique, utilisé aussi par la page admin (email de confirmation)
+export async function sendEmail(templateId, params) {
+  await loadEmailJS();
+  return window.emailjs.send(EMAILJS_SERVICE_ID, templateId, params);
+}
+
 const APT_NAMES = {
   rdc:    "Appartement RDC",
   famille:"1er étage – Famille",
