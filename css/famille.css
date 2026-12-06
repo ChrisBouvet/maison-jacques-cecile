@@ -168,3 +168,12 @@
   border-radius: 8px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
 }
+
+/* Phrase à mettre en évidence dans une étape des instructions */
+.step-highlight {
+  background: var(--or-clair);
+  color: var(--texte);
+  font-weight: 700;
+  padding: 0 0.2em;
+  border-radius: 2px;
+}
