@@ -157,3 +157,14 @@
 }
 
 .combined-bar.status-ferme { background: #e74c3c; opacity: 0.85; }
+
+/* Photo illustrant une étape des instructions */
+.step-img {
+  display: block;
+  max-width: 100%;
+  width: 360px;
+  height: auto;
+  margin-top: 0.6rem;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+}
