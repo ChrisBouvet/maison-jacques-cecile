@@ -162,7 +162,8 @@
 .step-img {
   display: block;
   max-width: 100%;
-  width: 360px;
+  max-height: 480px;
+  width: auto;
   height: auto;
   margin-top: 0.6rem;
   border-radius: 8px;
