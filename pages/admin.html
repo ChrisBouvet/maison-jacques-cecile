@@ -617,6 +617,10 @@ document.addEventListener("click", e => {
 // ── EMAIL DE CONFIRMATION ──
 // Template EmailJS dédié : To = {{to_email}}, CC = adresse des propriétaires.
 // Tout le texte est passé en variables, dans la langue du locataire (français par défaut).
+// Transition vers un modèle générique (Subject = {{sujet}}, Content = {{{contenu}}}) qui
+// servira aussi aux emails du contrat : on envoie à la fois les anciennes variables
+// (mail_subject, mail_greeting, …) et les nouvelles (sujet, contenu en HTML). Une fois
+// le modèle EmailJS basculé et testé, les anciennes variables pourront être retirées.
 const EMAILJS_CONFIRM_TEMPLATE_ID = "template_fi0ik6n";
 const CONFIRM_APT_NAMES = {
   fr: { rdc: "Appartement du rez-de-chaussée", "2eme": "Appartement du 2e étage" },
@@ -665,10 +669,35 @@ const CONFIRM_TEXTS = {
   }
 };
 
+// Échappe les valeurs saisies par le locataire avant de les insérer dans le HTML de l'email
+function escHtml(v) {
+  return String(v ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+}
+
+// Corps HTML de l'email générique ({{{contenu}}} dans le modèle EmailJS)
+function buildConfirmationHtml(t, v) {
+  const row = (label, value) =>
+    `<tr><td style="padding:4px 16px 4px 0;color:#666;">${escHtml(label)}</td><td style="padding:4px 0;"><strong>${escHtml(value)}</strong></td></tr>`;
+  return `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5;color:#222;">
+<p>${escHtml(t.mail_greeting)}${v.nom ? " " + escHtml(v.nom) : ""},</p>
+<p>${escHtml(t.mail_intro)}</p>
+<h3 style="margin:20px 0 8px;font-size:16px;">${escHtml(t.mail_recap)}</h3>
+<table style="border-collapse:collapse;">
+${row(t.label_apt, v.apt_label)}
+${row(t.label_arrival, v.arrival)}
+${row(t.label_departure, v.departure)}
+${row(t.label_adults, v.adults)}
+${row(t.label_children, v.children)}
+</table>
+<p style="margin-top:20px;">${escHtml(t.mail_next)}</p>
+<p>${escHtml(t.mail_signoff)}<br>Jacques &amp; Cécile<br><a href="https://maison-jacques-cecile.fr">maison-jacques-cecile.fr</a></p>
+</div>`;
+}
+
 function sendConfirmationEmail(r) {
   const lang = CONFIRM_TEXTS[r.lang] ? r.lang : "fr";
-  return sendEmail(EMAILJS_CONFIRM_TEMPLATE_ID, {
-    ...CONFIRM_TEXTS[lang],
+  const t = CONFIRM_TEXTS[lang];
+  const vars = {
     to_email:  r.email,
     nom:       (r.nom||r.tenant||"").trim(),
     apt_label: CONFIRM_APT_NAMES[lang][r.apt] || r.apt,
@@ -676,6 +705,12 @@ function sendConfirmationEmail(r) {
     departure: fmt(r.end),
     adults:    r.adults || "1",
     children:  r.children || "0"
+  };
+  return sendEmail(EMAILJS_CONFIRM_TEMPLATE_ID, {
+    ...t,                                   // anciennes variables (transition)
+    ...vars,
+    sujet:   t.mail_subject,                // nouvelles variables du modèle générique
+    contenu: buildConfirmationHtml(t, vars)
   });
 }
 
