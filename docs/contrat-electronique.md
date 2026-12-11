@@ -1,7 +1,7 @@
 # Contrat de location à signature électronique — reprise du travail
 
 > Document de passation, à placer dans `docs/` du dépôt et à donner à lire à Claude Code en début de session.
-> État au 11/12/2026, basé sur le dépôt `main` @ fab3b06 (6 déc. 2026).
+> État au 12/12/2026, basé sur le dépôt `main` @ daddaa9 (12 déc. 2026).
 
 ## Objectif
 
@@ -11,7 +11,7 @@ Signature électronique **simple** (preuve = lien reçu par email + empreinte SH
 ## Décisions prises
 
 - **Développement maison** sur le site (pas de Yousign/DocuSign).
-- **Modèle de contrat** : `js/contrat-template.js` (livré, à ajouter au dépôt). 3 langues (fr/en/it) × 2 appartements (rdc/2eme), rendu par `ContratTemplate.render(data)`.
+- **Modèle de contrat** : `js/contrat-template.js` (dans le dépôt depuis 089cb2c). 3 langues (fr/en/it) × 2 appartements (rdc/2eme), rendu par `ContratTemplate.render(data)`.
   - Le propriétaire saisit **uniquement le montant total** (taxe de séjour incluse). Tout le reste est calculé.
   - Taxe de séjour = nuits × adultes × 0,80 € (enfants exonérés). Loyer = total − taxe.
   - **Acompte = 30 % du montant total à payer** ; solde = total − acompte. Le terme utilisé partout est « acompte » (plus d'« arrhes »).
@@ -26,8 +26,8 @@ Signature électronique **simple** (preuve = lien reçu par email + empreinte SH
 - **Langue du contrat** : par défaut le champ `lang` de la réservation (déjà enregistré par le formulaire), modifiable dans l'admin.
 - **Emails** : EmailJS (pas de 3ᵉ modèle possible sur l'offre gratuite).
   - `template_4xpi1jz` = alerte nouvelle demande (à Christophe, CC locataire via `cc_email`) → **ne pas toucher**.
-  - `template_fi0ik6n` = confirmation de réservation (admin, To `{{to_email}}`, CC propriétaires) → **à transformer en modèle générique** : Subject `{{sujet}}`, Content (mode code) `{{{contenu}}}`. Destinataires inchangés.
-  - Transition : modifier d'abord `sendConfirmationEmail` dans `pages/admin.html` pour envoyer **à la fois** les anciennes variables (`mail_subject`, `mail_greeting`, …) et les nouvelles (`sujet`, `contenu` HTML construit depuis `CONFIRM_TEXTS`). Déployer, puis changer le modèle dans EmailJS, tester, puis retirer les anciennes variables.
+  - `template_fi0ik6n` = **modèle générique** (fait le 12/12/2026) : To `{{to_email}}`, CC propriétaires, Subject `{{sujet}}`, Content (mode code) `{{{contenu}}}`. `sendConfirmationEmail` (`pages/admin.html`) n'envoie plus que `to_email`, `sujet` et `contenu` (HTML construit par `buildConfirmationHtml` depuis `CONFIRM_TEXTS`, valeurs échappées par `escHtml`, signé « Christophe »). Testé depuis l'admin : OK.
+  - Attention : le bouton « Test it » de l'éditeur EmailJS envoie des variables vides → email vide. Toujours tester depuis l'admin.
   - Ensuite, les emails du contrat (lien, relance, confirmation de signature) passent par ce même modèle générique via `sendEmail()` de `calendar-firebase.js`.
   - Limiter l'envoi au domaine `maison-jacques-cecile.fr` dans les réglages de sécurité EmailJS.
 
@@ -51,4 +51,6 @@ Signature électronique **simple** (preuve = lien reçu par email + empreinte SH
 
 ## Prochaine étape
 
-Modifier `sendConfirmationEmail` dans `pages/admin.html` (transition vers le modèle générique), puis demander les règles Firestore en ligne.
+1. **Récupérer auprès de Christophe les règles Firestore actuellement publiées** (console Firebase → Firestore → Règles) : `firestore.rules` du dépôt ne couvre que `reservations`.
+2. À partir de ces règles, écrire celles de la collection `contrats` (cf. « Sécurité Firestore — prérequis ») et les mettre à jour dans `firestore.rules`, à coller ensuite dans la console.
+3. Puis attaquer le parcours admin « Préparer le contrat » (stockage IBAN/BIC et signature du propriétaire dans Firestore, aperçu via `ContratTemplate.render`).
