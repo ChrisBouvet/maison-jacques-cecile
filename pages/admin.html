@@ -146,6 +146,29 @@
     }
     @media (max-width: 700px) { .charts-2col { grid-template-columns: 1fr; } }
 
+    /* CONTRATS — coordonnées bancaires et signature du propriétaire */
+    .sig-pad {
+      display: block;
+      width: 100%;
+      max-width: 480px;
+      height: 160px;
+      background: var(--blanc);
+      border: 1px dashed var(--or);
+      border-radius: var(--radius);
+      touch-action: none;
+      cursor: crosshair;
+    }
+    .sig-current {
+      display: block;
+      max-width: 240px;
+      max-height: 100px;
+      background: var(--blanc);
+      border: 1px solid var(--or-clair);
+      border-radius: var(--radius);
+      padding: 0.5rem;
+    }
+    .sig-actions { display: flex; gap: 0.75rem; flex-wrap: wrap; margin-top: 0.75rem; }
+
     /* FINANCES */
     .finances-placeholder {
       text-align: center;
@@ -370,6 +393,36 @@
         <button type="button" id="saveFamillePasswordBtn" class="btn btn--or">💾 Enregistrer le mot de passe</button>
         <p id="passwordStatus" style="margin-top:0.75rem;font-size:0.85rem;display:none;"></p>
       </div>
+
+      <!-- COORDONNÉES BANCAIRES ET SIGNATURE (CONTRATS) -->
+      <div class="admin-form-wrap mt-3">
+        <h4>✍ Coordonnées bancaires et signature pour les contrats</h4>
+        <p style="font-size:0.88rem;color:var(--gris);margin-bottom:1rem;">Stockées dans Firebase, lisibles uniquement depuis cette page admin. Elles sont recopiées dans chaque contrat au moment de l'envoi : les modifier ici ne change pas les contrats déjà envoyés.</p>
+        <div class="form-row">
+          <div class="form-group">
+            <label>IBAN</label>
+            <input type="text" id="ownerIban" placeholder="FR76 …" autocomplete="off" spellcheck="false">
+          </div>
+          <div class="form-group">
+            <label>BIC</label>
+            <input type="text" id="ownerBic" placeholder="8 ou 11 caractères" autocomplete="off" spellcheck="false">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Signature actuelle</label>
+          <img id="ownerSigCurrent" class="sig-current" alt="Signature enregistrée" style="display:none;">
+          <p id="ownerSigNone" style="font-size:0.85rem;color:var(--gris);">Aucune signature enregistrée.</p>
+        </div>
+        <div class="form-group">
+          <label>Nouvelle signature (à dessiner à la souris ou au doigt ; laisser vide pour garder l'actuelle)</label>
+          <canvas id="ownerSigPad" class="sig-pad"></canvas>
+          <div class="sig-actions">
+            <button type="button" id="ownerSigClear" class="btn btn--outline">Effacer le dessin</button>
+          </div>
+        </div>
+        <button type="button" id="saveOwnerBtn" class="btn btn--or">💾 Enregistrer</button>
+        <p id="ownerStatus" style="margin-top:0.75rem;font-size:0.85rem;display:none;"></p>
+      </div>
     </div><!-- /panel-reservations -->
 
 
@@ -441,7 +494,7 @@ import { subscribeAll, subscribePeriodesStore, isRangeFermee, linkArrivalDepartu
                                 from "../js/calendar-firebase.js";
 import { addReservation, updateReservation, deleteReservation,
          addPeriodeFermee, deletePeriodeFermee,
-         hashPassword, setFamilleHash }
+         hashPassword, setFamilleHash, getProprietaire, setProprietaire }
                                 from "../js/firebase-db.js";
 
 const FIREBASE_CONFIG = {
@@ -524,6 +577,7 @@ function startAdmin() {
   initAdminForm();
   initPeriodesFermees();
   initPasswordManager();
+  initOwnerSettings();
 }
 
 // ══════════════════════════════════════════════════
@@ -1048,6 +1102,144 @@ function initPasswordManager() {
       status.textContent = "✗ Erreur lors de l'enregistrement.";
       status.style.color = "#c0392b";
       status.style.display = "block";
+    }
+  });
+}
+
+// ── COORDONNÉES BANCAIRES ET SIGNATURE DU PROPRIÉTAIRE (CONTRATS) ──
+// Document Firestore prive/proprietaire { iban, bic, signatureImg }, réservé à l'admin.
+
+// IBAN : majuscules sans espaces, puis contrôle de la clé (modulo 97, norme ISO 13616)
+function normalizeIban(v) { return String(v||"").replace(/\s+/g, "").toUpperCase(); }
+function isValidIban(iban) {
+  if (!/^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$/.test(iban)) return false;
+  const digits = (iban.slice(4) + iban.slice(0, 4))
+    .replace(/[A-Z]/g, c => String(c.charCodeAt(0) - 55));
+  let rest = 0;
+  for (const ch of digits) rest = (rest * 10 + Number(ch)) % 97;
+  return rest === 1;
+}
+// Affichage par groupes de 4, tel qu'il apparaîtra dans le contrat
+function formatIban(iban) { return iban.replace(/(.{4})(?=.)/g, "$1 "); }
+function isValidBic(bic) { return /^[A-Z]{4}[A-Z]{2}[A-Z0-9]{2}([A-Z0-9]{3})?$/.test(bic); }
+
+// Zone de signature sur <canvas> (souris, doigt ou stylet)
+function createSignaturePad(canvas) {
+  const ctx = canvas.getContext("2d");
+  let drawing = false, empty = true, last = null;
+
+  function resize() {
+    const r = canvas.getBoundingClientRect();
+    if (!r.width) return;
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width  = Math.round(r.width * dpr);
+    canvas.height = Math.round(r.height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.lineWidth = 2.2; ctx.lineCap = "round"; ctx.lineJoin = "round";
+    ctx.strokeStyle = "#1a1a2e";
+    empty = true;
+  }
+  function pos(e) {
+    const r = canvas.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+  canvas.addEventListener("pointerdown", e => {
+    // Le canvas peut avoir été masqué (autre onglet) lors de l'initialisation
+    if (canvas.width !== Math.round(canvas.getBoundingClientRect().width * (window.devicePixelRatio || 1))) resize();
+    drawing = true; last = pos(e);
+    canvas.setPointerCapture(e.pointerId);
+    ctx.beginPath(); ctx.arc(last.x, last.y, ctx.lineWidth / 2, 0, Math.PI * 2);
+    ctx.fillStyle = ctx.strokeStyle; ctx.fill();
+    empty = false;
+  });
+  canvas.addEventListener("pointermove", e => {
+    if (!drawing) return;
+    const p = pos(e);
+    ctx.beginPath(); ctx.moveTo(last.x, last.y); ctx.lineTo(p.x, p.y); ctx.stroke();
+    last = p;
+  });
+  const stop = () => { drawing = false; };
+  canvas.addEventListener("pointerup", stop);
+  canvas.addEventListener("pointercancel", stop);
+
+  resize();
+  return {
+    isEmpty: () => empty,
+    clear: resize,
+    // PNG transparent recadré au plus près du tracé (image plus légère)
+    toDataURL() {
+      const { width: w, height: h } = canvas;
+      const px = ctx.getImageData(0, 0, w, h).data;
+      let x0 = w, y0 = h, x1 = -1, y1 = -1;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        if (px[(y * w + x) * 4 + 3]) {
+          if (x < x0) x0 = x; if (x > x1) x1 = x;
+          if (y < y0) y0 = y; if (y > y1) y1 = y;
+        }
+      }
+      if (x1 < 0) return null;
+      const m = 8;
+      x0 = Math.max(0, x0 - m); y0 = Math.max(0, y0 - m);
+      x1 = Math.min(w - 1, x1 + m); y1 = Math.min(h - 1, y1 + m);
+      const out = document.createElement("canvas");
+      out.width = x1 - x0 + 1; out.height = y1 - y0 + 1;
+      out.getContext("2d").drawImage(canvas, x0, y0, out.width, out.height, 0, 0, out.width, out.height);
+      return out.toDataURL("image/png");
+    }
+  };
+}
+
+function initOwnerSettings() {
+  const ibanEl  = document.getElementById("ownerIban");
+  const bicEl   = document.getElementById("ownerBic");
+  const current = document.getElementById("ownerSigCurrent");
+  const none    = document.getElementById("ownerSigNone");
+  const status  = document.getElementById("ownerStatus");
+  const pad     = createSignaturePad(document.getElementById("ownerSigPad"));
+
+  const say = (msg, ok) => {
+    status.textContent = msg;
+    status.style.color = ok ? "#3B6D11" : "#c0392b";
+    status.style.display = "block";
+  };
+  const showSignature = img => {
+    current.style.display = img ? "block" : "none";
+    none.style.display    = img ? "none" : "block";
+    if (img) current.src = img;
+  };
+
+  getProprietaire().then(d => {
+    ibanEl.value = d.iban || "";
+    bicEl.value  = d.bic  || "";
+    showSignature(d.signatureImg);
+  }).catch(e => { console.error(e); say("✗ Impossible de lire les réglages enregistrés.", false); });
+
+  document.getElementById("ownerSigClear").addEventListener("click", () => pad.clear());
+
+  document.getElementById("saveOwnerBtn").addEventListener("click", async () => {
+    const iban = normalizeIban(ibanEl.value);
+    const bic  = bicEl.value.replace(/\s+/g, "").toUpperCase();
+    if (!isValidIban(iban)) return say("⚠ IBAN invalide : vérifiez la saisie (la clé de contrôle ne correspond pas).", false);
+    if (!isValidBic(bic))   return say("⚠ BIC invalide : 8 ou 11 caractères (ex. BNPAFRPPXXX).", false);
+
+    const data = { iban: formatIban(iban), bic };
+    if (!pad.isEmpty()) {
+      const img = pad.toDataURL();
+      if (img && img.length > 250000) return say("⚠ Signature trop volumineuse : effacez et redessinez-la plus simplement.", false);
+      if (img) data.signatureImg = img;
+    }
+    if (!data.signatureImg && current.style.display === "none")
+      return say("⚠ Dessinez votre signature avant d'enregistrer.", false);
+
+    try {
+      await setProprietaire(data);
+      ibanEl.value = data.iban; bicEl.value = bic;
+      if (data.signatureImg) { showSignature(data.signatureImg); pad.clear(); }
+      say("✓ Coordonnées bancaires et signature enregistrées.", true);
+      showToast("Réglages des contrats enregistrés !", "success");
+    } catch (e) {
+      console.error(e);
+      say("✗ Erreur lors de l'enregistrement.", false);
     }
   });
 }

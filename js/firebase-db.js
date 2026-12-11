@@ -136,3 +136,19 @@ export async function getFamilleHash() {
 export async function setFamilleHash(hash) {
   await setDoc(doc(db, "config", "auth"), { familleHash: hash }, { merge: true });
 }
+
+// ══════════════════════════════════════════════════
+//  CONFIGURATION PRIVÉE DU PROPRIÉTAIRE (contrats)
+//  Stockée dans Firestore : prive/proprietaire { iban, bic, signatureImg, updatedAt }
+//  Lisible et modifiable uniquement par l'admin connecté (cf. firestore.rules).
+// ══════════════════════════════════════════════════
+
+export async function getProprietaire() {
+  const snap = await getDoc(doc(db, "prive", "proprietaire"));
+  return snap.exists() ? snap.data() : {};
+}
+
+export async function setProprietaire(data) {
+  await setDoc(doc(db, "prive", "proprietaire"),
+               { ...data, updatedAt: new Date().toISOString() }, { merge: true });
+}
