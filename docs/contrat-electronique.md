@@ -1,7 +1,7 @@
 # Contrat de location à signature électronique — reprise du travail
 
 > Document de passation, à placer dans `docs/` du dépôt et à donner à lire à Claude Code en début de session.
-> État au 12/12/2026, basé sur le dépôt `main` @ daddaa9 (12 déc. 2026).
+> État au 12/12/2026, basé sur le dépôt `main` @ d7f6dc4 (12 déc. 2026).
 
 ## Objectif
 
@@ -37,11 +37,15 @@ Signature électronique **simple** (preuve = lien reçu par email + empreinte SH
 2. **Page locataire `pages/contrat.html`** (privée : gtag + `Disallow` dans robots.txt) : contrat prérempli, saisie de l'adresse (2 lignes), case « J'ai lu et j'accepte », nom tapé, signature dessinée (canvas). À la validation : texte figé, SHA-256, image de signature, `serverTimestamp()`, user agent, statut `signe` ; plus aucune modification possible.
 3. **Après signature** : email au locataire + copie au propriétaire avec le lien du contrat signé (lecture seule, bouton PDF généré côté navigateur).
 
-## Sécurité Firestore — prérequis
+## Sécurité Firestore
 
-- `firestore.rules` du dépôt ne couvre que `reservations` (lecture/écriture publiques) ; les règles **en ligne** diffèrent (cf. CLAUDE.md). **Demander à Christophe les règles actuellement publiées avant toute modification.**
-- Cible pour `contrats` : `get` public avec le jeton exact, pas de `list` ; `update` par le locataire limité à ses champs (adresse, signature, horodatage, hash, statut→signe) tant que `statut != "signe"` ; tout le reste réservé à l'admin authentifié (bouvet.christophe@gmail.com).
-- Point plus large déjà signalé : `reservations` est lisible par tous (emails, téléphones). Piste : collection publique ne contenant que les dates occupées pour les calendriers.
+- Règles publiées dans la console le 12/12/2026 (commit d7f6dc4) ; `firestore.rules` du dépôt en est la copie exacte : toute modification doit être recollée dans la console.
+- `reservations` et `periodes_fermees` : lecture/écriture publiques (inchangé, la page famille écrit sans Firebase Auth).
+- `config` : lecture publique (`config/auth` pour la page famille), écriture admin uniquement.
+- `prive` : admin uniquement → y stocker IBAN, BIC et signature du propriétaire (ex. document `prive/proprietaire`).
+- `contrats/{jeton}` : `get` public, `list`/`create`/`delete` admin ; le locataire peut seulement passer `envoye` → `ouvert` (`openedAt` = horodatage serveur) puis signer une fois (`envoye`/`ouvert` → `signe`, champs `adresse1`, `adresse2`, `tenantName`, `tenantSignatureImg` PNG ≤ 300 Ko, `tenantSignedAt` = `serverTimestamp()`, `hash` SHA-256 hexa, `userAgent`). Statut `annule` : posé par l'admin, bloque le locataire.
+- Admin identifié par son UID Firebase Auth dans `isAdmin()`.
+- Point plus large restant : `reservations` est lisible par tous (emails, téléphones). Piste : collection publique ne contenant que les dates occupées pour les calendriers.
 
 ## Points d'attention
 
@@ -51,6 +55,7 @@ Signature électronique **simple** (preuve = lien reçu par email + empreinte SH
 
 ## Prochaine étape
 
-1. **Récupérer auprès de Christophe les règles Firestore actuellement publiées** (console Firebase → Firestore → Règles) : `firestore.rules` du dépôt ne couvre que `reservations`.
-2. À partir de ces règles, écrire celles de la collection `contrats` (cf. « Sécurité Firestore — prérequis ») et les mettre à jour dans `firestore.rules`, à coller ensuite dans la console.
-3. Puis attaquer le parcours admin « Préparer le contrat » (stockage IBAN/BIC et signature du propriétaire dans Firestore, aperçu via `ContratTemplate.render`).
+Parcours admin « Préparer le contrat » dans `pages/admin.html` :
+1. Réglages : saisie IBAN/BIC et signature dessinée du propriétaire, stockées dans `prive/proprietaire`.
+2. Formulaire de préparation (réservations confirmées rdc/2eme) avec récap calculé et aperçu via `ContratTemplate.render`.
+3. « Signer et envoyer » : création de `contrats/{jeton}` (statut `envoye`) avec les noms de champs ci-dessus, email via le modèle générique, colonne « Contrat » dans le tableau.
