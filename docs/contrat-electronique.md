@@ -1,0 +1,54 @@
+# Contrat de location à signature électronique — reprise du travail
+
+> Document de passation, à placer dans `docs/` du dépôt et à donner à lire à Claude Code en début de session.
+> État au 11/12/2026, basé sur le dépôt `main` @ fab3b06 (6 déc. 2026).
+
+## Objectif
+
+Permettre aux locataires de signer leur contrat de location en ligne, au lieu de l'imprimer, le signer et le renvoyer.
+Signature électronique **simple** (preuve = lien reçu par email + empreinte SHA-256 du texte + horodatage serveur).
+
+## Décisions prises
+
+- **Développement maison** sur le site (pas de Yousign/DocuSign).
+- **Modèle de contrat** : `js/contrat-template.js` (livré, à ajouter au dépôt). 3 langues (fr/en/it) × 2 appartements (rdc/2eme), rendu par `ContratTemplate.render(data)`.
+  - Le propriétaire saisit **uniquement le montant total** (taxe de séjour incluse). Tout le reste est calculé.
+  - Taxe de séjour = nuits × adultes × 0,80 € (enfants exonérés). Loyer = total − taxe.
+  - **Acompte = 30 % du montant total à payer** ; solde = total − acompte. Le terme utilisé partout est « acompte » (plus d'« arrhes »).
+  - Caution 150 €. Capacité : RDC 7 personnes, 2ème 6 personnes (reprise dans la phrase d'acceptation).
+  - Ligne « Occupants : X adultes, Y enfants ».
+  - Montants au format `588,80 €` (fr/it) et `588.80 €` (en), € toujours à la fin.
+  - Mentions de signature électronique distinctes propriétaire / locataire + empreinte SHA-256 en bas.
+  - Textes validés : balcon au 2ème ; « cuisine équipée (cuisinière, lave-vaisselle, réfrigérateur, etc.) » pour les deux étages ; « couettes, alèses et oreillers » ; linge louable « dans la station (Hola laverie) ou auprès de nous ».
+  - **IBAN/BIC** : ne pas les écrire dans le dépôt public → stockés dans Firestore (config lisible par l'admin), injectés au rendu.
+  - **Signature du propriétaire** : dessinée une fois dans l'admin, stockée dans Firestore (lecture admin uniquement côté config ; copiée dans chaque contrat au moment de l'envoi).
+- **Après envoi**, pas de modification : uniquement **« annuler et refaire »** (l'ancien lien cesse de fonctionner).
+- **Langue du contrat** : par défaut le champ `lang` de la réservation (déjà enregistré par le formulaire), modifiable dans l'admin.
+- **Emails** : EmailJS (pas de 3ᵉ modèle possible sur l'offre gratuite).
+  - `template_4xpi1jz` = alerte nouvelle demande (à Christophe, CC locataire via `cc_email`) → **ne pas toucher**.
+  - `template_fi0ik6n` = confirmation de réservation (admin, To `{{to_email}}`, CC propriétaires) → **à transformer en modèle générique** : Subject `{{sujet}}`, Content (mode code) `{{{contenu}}}`. Destinataires inchangés.
+  - Transition : modifier d'abord `sendConfirmationEmail` dans `pages/admin.html` pour envoyer **à la fois** les anciennes variables (`mail_subject`, `mail_greeting`, …) et les nouvelles (`sujet`, `contenu` HTML construit depuis `CONFIRM_TEXTS`). Déployer, puis changer le modèle dans EmailJS, tester, puis retirer les anciennes variables.
+  - Ensuite, les emails du contrat (lien, relance, confirmation de signature) passent par ce même modèle générique via `sendEmail()` de `calendar-firebase.js`.
+  - Limiter l'envoi au domaine `maison-jacques-cecile.fr` dans les réglages de sécurité EmailJS.
+
+## Parcours prévu
+
+1. **Admin — « Préparer le contrat »** (réservations confirmées rdc/2eme) : données reprises de la réservation (modifiables), langue, montant total, récap calculé en direct, aperçu du contrat. Bouton **« Signer et envoyer »** : crée `contrats/{jeton}` (jeton aléatoire, ex. `crypto.randomUUID()`), fige les données + signature propriétaire + date, envoie le lien `pages/contrat.html?t={jeton}` par email ; bouton « Copier le lien » (WhatsApp/SMS). Colonne « Contrat » dans le tableau : à faire / envoyé / ouvert / signé. Actions : relancer, annuler et refaire, voir/PDF.
+2. **Page locataire `pages/contrat.html`** (privée : gtag + `Disallow` dans robots.txt) : contrat prérempli, saisie de l'adresse (2 lignes), case « J'ai lu et j'accepte », nom tapé, signature dessinée (canvas). À la validation : texte figé, SHA-256, image de signature, `serverTimestamp()`, user agent, statut `signe` ; plus aucune modification possible.
+3. **Après signature** : email au locataire + copie au propriétaire avec le lien du contrat signé (lecture seule, bouton PDF généré côté navigateur).
+
+## Sécurité Firestore — prérequis
+
+- `firestore.rules` du dépôt ne couvre que `reservations` (lecture/écriture publiques) ; les règles **en ligne** diffèrent (cf. CLAUDE.md). **Demander à Christophe les règles actuellement publiées avant toute modification.**
+- Cible pour `contrats` : `get` public avec le jeton exact, pas de `list` ; `update` par le locataire limité à ses champs (adresse, signature, horodatage, hash, statut→signe) tant que `statut != "signe"` ; tout le reste réservé à l'admin authentifié (bouvet.christophe@gmail.com).
+- Point plus large déjà signalé : `reservations` est lisible par tous (emails, téléphones). Piste : collection publique ne contenant que les dates occupées pour les calendriers.
+
+## Points d'attention
+
+- Les fichiers copiés dans le projet Claude (`calendar-firebase.js`, `admin.html`, `CONTEXT.md`…) sont **obsolètes** : toujours partir du dépôt.
+- Le **rappel d'arrivée Brevo** (workflow GitHub Actions, script, `pages/arrivee.html`) **n'existe pas dans le dépôt** : il n'a jamais été publié. Rien à désactiver.
+- Respecter les conventions du dépôt (CLAUDE.md) : textes en 3 langues, `node --check`, équilibre des `<div>`, commits en français.
+
+## Prochaine étape
+
+Modifier `sendConfirmationEmail` dans `pages/admin.html` (transition vers le modèle générique), puis demander les règles Firestore en ligne.
