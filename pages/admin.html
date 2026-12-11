@@ -615,12 +615,9 @@ document.addEventListener("click", e => {
 });
 
 // ── EMAIL DE CONFIRMATION ──
-// Template EmailJS dédié : To = {{to_email}}, CC = adresse des propriétaires.
-// Tout le texte est passé en variables, dans la langue du locataire (français par défaut).
-// Transition vers un modèle générique (Subject = {{sujet}}, Content = {{{contenu}}}) qui
-// servira aussi aux emails du contrat : on envoie à la fois les anciennes variables
-// (mail_subject, mail_greeting, …) et les nouvelles (sujet, contenu en HTML). Une fois
-// le modèle EmailJS basculé et testé, les anciennes variables pourront être retirées.
+// Modèle EmailJS générique (aussi utilisé pour les emails du contrat) :
+// To = {{to_email}}, CC = adresse des propriétaires, Subject = {{sujet}}, Content = {{{contenu}}}.
+// Le corps HTML est construit ici, dans la langue du locataire (français par défaut).
 const EMAILJS_CONFIRM_TEMPLATE_ID = "template_fi0ik6n";
 const CONFIRM_APT_NAMES = {
   fr: { rdc: "Appartement du rez-de-chaussée", "2eme": "Appartement du 2e étage" },
@@ -698,7 +695,6 @@ function sendConfirmationEmail(r) {
   const lang = CONFIRM_TEXTS[r.lang] ? r.lang : "fr";
   const t = CONFIRM_TEXTS[lang];
   const vars = {
-    to_email:  r.email,
     nom:       (r.nom||r.tenant||"").trim(),
     apt_label: CONFIRM_APT_NAMES[lang][r.apt] || r.apt,
     arrival:   fmt(r.start),
@@ -707,10 +703,9 @@ function sendConfirmationEmail(r) {
     children:  r.children || "0"
   };
   return sendEmail(EMAILJS_CONFIRM_TEMPLATE_ID, {
-    ...t,                                   // anciennes variables (transition)
-    ...vars,
-    sujet:   t.mail_subject,                // nouvelles variables du modèle générique
-    contenu: buildConfirmationHtml(t, vars)
+    to_email: r.email,
+    sujet:    t.mail_subject,
+    contenu:  buildConfirmationHtml(t, vars)
   });
 }
 
