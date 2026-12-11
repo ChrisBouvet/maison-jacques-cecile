@@ -1,24 +1,85 @@
 // ════════════════════════════════════════════════════
-//  Règles Firestore — Maison Bouvet
+//  Règles Firestore — Maison Jacques & Cécile
 //  À coller dans : console.firebase.google.com
 //  → Firestore Database → Règles → Publier
+//  Ce fichier doit refléter exactement les règles publiées.
 // ════════════════════════════════════════════════════
 
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    // Propriétaire connecté à pages/admin.html (Firebase Auth, compte Google).
+    // UID visible dans la console Firebase → Authentication → Utilisateurs.
+    function isAdmin() {
+      return request.auth != null && request.auth.uid == "1X9tJEKyUKWbBnCzqbIz5L7YgIJ2";
+    }
+
+    // ── Réservations et périodes fermées ──
+    // Ouvertes en lecture/écriture : le formulaire public crée des demandes et la
+    // page famille (mot de passe vérifié côté client, sans Firebase Auth) les modifie.
     match /reservations/{docId} {
+      allow read, write: if true;
+    }
+    match /periodes_fermees/{docId} {
+      allow read, write: if true;
+    }
 
-      // Tout le monde peut LIRE (affichage des calendriers publics)
+    // ── Configuration publique ──
+    // config/auth (familleHash) est lu par la page famille pour vérifier le mot de passe.
+    // Seul l'admin peut le modifier.
+    match /config/{docId} {
       allow read: if true;
+      allow write: if isAdmin();
+    }
 
-      // Tout le monde peut CRÉER une demande (formulaire locataires)
-      // mais seulement avec statut "en_attente"
-      allow create: if request.resource.data.statut == "en_attente";
+    // ── Configuration privée (IBAN, BIC, signature du propriétaire) ──
+    // Jamais lisible publiquement : l'admin la copie dans chaque contrat à l'envoi.
+    match /prive/{docId} {
+      allow read, write: if isAdmin();
+    }
 
-      // Seule la famille peut MODIFIER ou SUPPRIMER
-      // (protégé par le mot de passe côté client — suffisant pour un usage familial)
-      allow update, delete: if true;
+    // ── Contrats de location ──
+    // L'identifiant du document est le jeton aléatoire envoyé au locataire
+    // (pages/contrat.html?t={jeton}). Statuts : envoye → ouvert → signe, ou annule.
+    match /contrats/{token} {
+      // Lecture d'un contrat précis par son jeton ; pas de listage public
+      allow get:  if true;
+      allow list: if isAdmin();
+
+      // Création, annulation, suppression : admin uniquement
+      allow create, delete: if isAdmin();
+
+      // L'admin peut tout modifier ; le locataire seulement :
+      //  - marquer le contrat comme ouvert (envoye → ouvert) ;
+      //  - le signer une seule fois (envoye/ouvert → signe), avec horodatage serveur.
+      allow update: if isAdmin() || tenantOpens() || tenantSigns();
+
+      function tenantOpens() {
+        return resource.data.statut == "envoye"
+          && request.resource.data.statut == "ouvert"
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(["statut", "openedAt"])
+          && request.resource.data.openedAt == request.time;
+      }
+
+      function tenantSigns() {
+        let d = request.resource.data;
+        return resource.data.statut in ["envoye", "ouvert"]
+          && d.statut == "signe"
+          && d.diff(resource.data).affectedKeys().hasOnly([
+               "statut", "adresse1", "adresse2", "tenantName",
+               "tenantSignatureImg", "tenantSignedAt", "hash", "userAgent"])
+          && d.tenantSignedAt == request.time
+          && d.adresse1 is string && d.adresse1.size() > 0 && d.adresse1.size() <= 200
+          && d.adresse2 is string && d.adresse2.size() <= 200
+          && d.tenantName is string && d.tenantName.size() > 0 && d.tenantName.size() <= 200
+          && d.tenantSignatureImg is string
+          && d.tenantSignatureImg.matches("^data:image/png;base64,.*")
+          && d.tenantSignatureImg.size() <= 300000
+          && d.hash is string && d.hash.matches("^[0-9a-f]{64}$")
+          && d.userAgent is string && d.userAgent.size() <= 500;
+      }
     }
   }
 }
