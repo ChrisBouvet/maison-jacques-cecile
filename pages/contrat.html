@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Contrat de location – Maison Jacques & Cécile</title>
+  <!-- Page privée (lien personnel envoyé au locataire) : pas d'indexation -->
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="../css/contrat.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
+  <!-- Google tag (gtag.js) -->
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-2272FHHMMW"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    gtag('config', 'G-2272FHHMMW');
+  </script>
+  <script src="../js/contrat-template.js"></script>
+  <style>
+    /* ── PAGE CONTRAT (locataire) ── */
+    body { background: var(--neige); min-height: 100vh; }
+    .ctp-header {
+      background: var(--brun);
+      color: var(--blanc);
+      padding: 1rem 1.5rem;
+      text-align: center;
+    }
+    .ctp-header a { color: var(--blanc); text-decoration: none; font-family: 'Cormorant Garamond', serif; font-size: 1.3rem; }
+    .ctp-main { max-width: 860px; margin: 0 auto; padding: 1.5rem 1rem 4rem; }
+    .ctp-message {
+      background: var(--blanc);
+      border: 1px solid var(--or-clair);
+      border-radius: var(--radius);
+      padding: 1.25rem 1.5rem;
+      margin-bottom: 1.25rem;
+    }
+    .ctp-message--ok    { border-color: #639922; background: #EAF3DE; color: #2C4F0D; }
+    .ctp-message--warn  { border-color: #EF9F27; background: #FAEEDA; color: #633806; }
+    .ctp-doc { border: 1px solid var(--or-clair); box-shadow: var(--ombre); margin-bottom: 1.5rem; }
+    .ctp-form {
+      background: var(--creme);
+      border: 1px solid var(--or-clair);
+      border-radius: var(--radius);
+      padding: 1.75rem;
+    }
+    .ctp-form h2 { font-size: 1.3rem; margin-bottom: 1rem; color: var(--brun); }
+    .ctp-check { display: flex; gap: 0.6rem; align-items: flex-start; margin-bottom: 1.25rem; font-size: 0.95rem; }
+    .ctp-check input { margin-top: 0.25rem; width: 18px; height: 18px; flex-shrink: 0; }
+    .sig-pad {
+      display: block;
+      width: 100%;
+      max-width: 480px;
+      height: 170px;
+      background: #fff;
+      border: 1px dashed var(--or);
+      border-radius: var(--radius);
+      touch-action: none;
+      cursor: crosshair;
+    }
+    .ctp-actions { display: flex; gap: 0.75rem; flex-wrap: wrap; margin-top: 0.75rem; }
+    .ctp-error { color: #A32D2D; font-size: 0.9rem; margin-top: 0.75rem; }
+    @media print {
+      body { background: #fff; }
+      .no-print { display: none !important; }
+      .ctp-main { padding: 0; max-width: none; }
+      .ctp-doc { border: none; box-shadow: none; margin: 0; }
+    }
+  </style>
+</head>
+<body>
+
+<header class="ctp-header no-print">
+  <a href="../index.html">Maison Jacques & Cécile · Montgenèvre</a>
+</header>
+
+<main class="ctp-main">
+  <!-- Messages (chargement, lien invalide, contrat signé…) : remplis par js/contrat-page.js -->
+  <div id="ctpMessage" class="ctp-message no-print">…</div>
+
+  <div id="ctpDoc" class="ctp-doc" style="display:none;"></div>
+
+  <div id="ctpPrint" class="ctp-actions no-print" style="display:none;margin-bottom:1.5rem;">
+    <button type="button" id="ctpPrintBtn" class="btn btn--outline"></button>
+  </div>
+
+  <!-- Formulaire de signature (textes injectés dans la langue du contrat) -->
+  <form id="ctpForm" class="ctp-form no-print" style="display:none;" autocomplete="on" novalidate>
+    <h2 data-t="formTitle"></h2>
+    <div class="form-group">
+      <label for="ctpAdr1" data-t="adr1"></label>
+      <input type="text" id="ctpAdr1" name="adresse1" maxlength="200" autocomplete="address-line1" required>
+    </div>
+    <div class="form-group">
+      <label for="ctpAdr2" data-t="adr2"></label>
+      <input type="text" id="ctpAdr2" name="adresse2" maxlength="200" autocomplete="address-line2">
+    </div>
+    <label class="ctp-check">
+      <input type="checkbox" id="ctpAccept">
+      <span data-t="accept"></span>
+    </label>
+    <div class="form-group">
+      <label for="ctpName" data-t="name"></label>
+      <input type="text" id="ctpName" name="tenantName" maxlength="200" autocomplete="name" required>
+    </div>
+    <div class="form-group">
+      <label data-t="sign"></label>
+      <canvas id="ctpPad" class="sig-pad"></canvas>
+      <div class="ctp-actions">
+        <button type="button" id="ctpClear" class="btn btn--outline" data-t="clear"></button>
+      </div>
+    </div>
+    <button type="submit" id="ctpSubmit" class="btn btn--or" data-t="submit"></button>
+    <p id="ctpError" class="ctp-error" style="display:none;"></p>
+  </form>
+</main>
+
+<div class="toast"></div>
+
+<script type="module" src="../js/contrat-page.js"></script>
+</body>
+</html>

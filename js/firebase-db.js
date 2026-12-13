@@ -6,7 +6,7 @@ import { getFirestore,
          collection, addDoc, getDocs,
          doc, getDoc, updateDoc, deleteDoc, setDoc,
          query, orderBy, where,
-         onSnapshot }        from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+         onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
 const FIREBASE_CONFIG = {
   apiKey:            "AIzaSyA9CAebB6SzWUY5jJkpMWRxY3X0GlGtQeU",
@@ -177,9 +177,41 @@ export async function updateContrat(token, data) {
   await updateDoc(doc(db, COL_CONTRATS, token), data);
 }
 
+// Les horodatages serveur (openedAt, tenantSignedAt) arrivent en Timestamp Firestore :
+// on les convertit en chaînes ISO, comme les autres dates du contrat.
+function contratFromDoc(d) {
+  const data = { id: d.id, ...d.data() };
+  for (const k of ["openedAt", "tenantSignedAt"]) {
+    if (data[k] && typeof data[k].toDate === "function") data[k] = data[k].toDate().toISOString();
+  }
+  return data;
+}
+
 // Écoute temps réel de tous les contrats (admin uniquement)
 export function subscribeContrats(callback) {
   return onSnapshot(collection(db, COL_CONTRATS), snap => {
-    callback(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+    callback(snap.docs.map(contratFromDoc));
   }, err => console.error("Firestore contrats error:", err));
+}
+
+// ── Côté locataire (pages/contrat.html) : seules ces deux modifications sont permises ──
+
+// Lecture d'un contrat par son jeton ; null s'il n'existe pas
+export async function getContrat(token) {
+  const snap = await getDoc(doc(db, COL_CONTRATS, token));
+  return snap.exists() ? contratFromDoc(snap) : null;
+}
+
+// Premier affichage par le locataire : envoye → ouvert
+export async function markContratOpened(token) {
+  await updateDoc(doc(db, COL_CONTRATS, token), { statut: "ouvert", openedAt: serverTimestamp() });
+}
+
+// Signature : envoye/ouvert → signe, horodatée par le serveur
+export async function signContrat(token, { adresse1, adresse2, tenantName, tenantSignatureImg, hash, userAgent }) {
+  await updateDoc(doc(db, COL_CONTRATS, token), {
+    statut: "signe",
+    adresse1, adresse2, tenantName, tenantSignatureImg, hash, userAgent,
+    tenantSignedAt: serverTimestamp()
+  });
 }

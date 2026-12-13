@@ -1372,7 +1372,8 @@ function refreshContratState() {
   if (c.lastReminderAt) lines.push(`relancé le ${when(c.lastReminderAt)}`);
   box.innerHTML = `
     <div>${lines.join(" · ")}</div>
-    <div class="ct-link">Lien : <a href="${escHtml(contratUrl(c.id))}" target="_blank" rel="noopener">${escHtml(contratUrl(c.id))}</a></div>
+    <div class="ct-link">Lien du locataire : ${escHtml(contratUrl(c.id))}</div>
+    <div class="ct-link"><a href="${escHtml(contratUrl(c.id))}&amp;apercu=1" target="_blank" rel="noopener">👁 Voir le contrat (aperçu sans le marquer comme ouvert, impression / PDF)</a></div>
     <div class="ct-existing-actions">
       <button type="button" class="btn btn--outline" data-ct-action="copy">📋 Copier le lien</button>
       ${c.statut !== "signe" ? `

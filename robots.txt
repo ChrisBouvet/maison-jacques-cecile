@@ -2,5 +2,6 @@ User-agent: *
 Allow: /
 Disallow: /pages/admin.html
 Disallow: /pages/famille.html
+Disallow: /pages/contrat.html
 
 Sitemap: https://maison-jacques-cecile.fr/sitemap.xml
