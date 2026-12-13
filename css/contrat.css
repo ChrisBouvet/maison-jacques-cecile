@@ -1,0 +1,62 @@
+/* ============================================================
+   contrat.css — Mise en page du contrat de location
+   HTML produit par ContratTemplate.render() (js/contrat-template.js).
+   Utilisé par l'aperçu de l'admin et par la page locataire.
+   ============================================================ */
+
+.contrat {
+  background: #fff;
+  color: #1f1f1f;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 0.95rem;
+  line-height: 1.55;
+  max-width: 780px;
+  margin: 0 auto;
+  padding: 2.5rem 2.75rem;
+}
+.contrat p { margin: 0 0 0.8rem; }
+.contrat h2 {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #1f1f1f;
+  margin: 1.4rem 0 0.5rem;
+  padding-bottom: 0.2rem;
+  border-bottom: 1px solid #d8d2c4;
+}
+.contrat .ct-title {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 1.45rem;
+  text-align: center;
+  color: #1f1f1f;
+  margin: 0 0 0.2rem;
+}
+.contrat .ct-site { text-align: center; color: #777; font-size: 0.85rem; margin-bottom: 1.5rem; }
+.contrat .ct-strong { font-weight: 700; }
+.contrat .ct-tofill { color: #a0611b; font-style: italic; }
+.contrat .ct-accept { margin-top: 1.5rem; font-weight: 700; }
+.contrat .ct-esign { font-size: 0.85rem; color: #555; }
+
+.contrat .ct-sigs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2rem;
+  margin-top: 1.5rem;
+}
+.contrat .ct-sig { min-height: 120px; }
+.contrat .ct-siglabel { font-weight: 700; margin-bottom: 0.4rem; }
+.contrat .ct-sigmention { font-size: 0.85rem; color: #333; margin-bottom: 0.4rem; }
+.contrat .ct-pending { color: #a0611b; font-style: italic; }
+.contrat .ct-sigimg { display: block; max-width: 220px; max-height: 90px; }
+.contrat .ct-hash { margin-top: 1.5rem; font-size: 0.75rem; color: #666; word-break: break-all; }
+.contrat .ct-hash code { font-size: 0.72rem; }
+
+@media (max-width: 600px) {
+  .contrat { padding: 1.5rem 1.1rem; font-size: 0.9rem; }
+  .contrat .ct-sigs { grid-template-columns: 1fr; gap: 1rem; }
+}
+
+@media print {
+  .contrat { padding: 0; max-width: none; font-size: 10.5pt; }
+  .contrat .ct-sigs { break-inside: avoid; }
+}

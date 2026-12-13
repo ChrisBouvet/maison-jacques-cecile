@@ -57,6 +57,6 @@ Signature électronique **simple** (preuve = lien reçu par email + empreinte SH
 
 Réglage IBAN/BIC + signature JPEG du propriétaire : fait (onglet « Gestion des réservations » de l'admin, `getProprietaire`/`setProprietaire` dans `js/firebase-db.js`).
 
-Parcours admin « Préparer le contrat » dans `pages/admin.html` :
-1. Formulaire de préparation (réservations confirmées rdc/2eme) avec récap calculé et aperçu via `ContratTemplate.render`.
-2. « Signer et envoyer » : création de `contrats/{jeton}` (statut `envoye`) avec les noms de champs ci-dessus, email via le modèle générique, colonne « Contrat » dans le tableau.
+Formulaire « Préparer le contrat » : fait (bouton 📝 sur les réservations confirmées rdc/2eme, `prepareContrat()` dans `pages/admin.html` ; récap calculé par `ContratTemplate.compute`, aperçu par `ContratTemplate.render` avec IBAN/BIC/signature lus dans `prive/proprietaire` ; styles du contrat dans `css/contrat.css`, à réutiliser pour `pages/contrat.html`).
+
+Suite : bouton « Signer et envoyer » dans ce formulaire → création de `contrats/{jeton}` (statut `envoye`, données figées + IBAN/BIC + signature propriétaire + `ownerSignedAt`, `resaId`), email du lien via le modèle générique, bouton « Copier le lien », colonne « Contrat » dans le tableau.

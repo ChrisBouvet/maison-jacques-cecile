@@ -9,6 +9,8 @@
   <link rel="stylesheet" href="../css/style.css">
   <link rel="stylesheet" href="../css/famille.css">
   <link rel="stylesheet" href="../css/apartment.css">
+  <link rel="stylesheet" href="../css/contrat.css">
+  <script src="../js/contrat-template.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
   <!-- Google tag (gtag.js) -->
@@ -158,6 +160,30 @@
     }
     .sig-new { margin-top: 0.75rem; }
 
+    /* PRÉPARATION DU CONTRAT */
+    .ct-recap {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: 0.75rem;
+      margin: 1rem 0;
+    }
+    .ct-recap div {
+      background: var(--blanc);
+      border: 1px solid var(--or-clair);
+      border-radius: var(--radius);
+      padding: 0.6rem 0.8rem;
+    }
+    .ct-recap span { display: block; font-size: 0.72rem; color: var(--gris); text-transform: uppercase; letter-spacing: 0.06em; }
+    .ct-recap strong { font-size: 1.05rem; color: var(--brun); }
+    .ct-warnings { margin: 0.5rem 0 1rem; padding-left: 1.2rem; color: #a0611b; font-size: 0.85rem; }
+    .ct-preview {
+      border: 1px solid var(--or-clair);
+      background: #fff;
+      max-height: 75vh;
+      overflow: auto;
+      margin-top: 0.75rem;
+    }
+
     /* FINANCES */
     .finances-placeholder {
       text-align: center;
@@ -225,6 +251,79 @@
         </table>
       </div>
       <div class="pagination" id="reservationPagination"></div>
+
+      <!-- Préparation du contrat (ouvert par le bouton 📝 d'une réservation confirmée rdc/2eme) -->
+      <div class="admin-form-wrap mt-3" id="contratWrap" style="display:none;">
+        <h4 id="contratTitle">Préparer le contrat</h4>
+        <p style="font-size:0.88rem;color:var(--gris);margin-bottom:1rem;">Données reprises de la réservation, modifiables ici sans changer la réservation. L'adresse sera saisie par le locataire au moment de signer.</p>
+        <form id="contratForm" autocomplete="off">
+          <div class="form-row">
+            <div class="form-group">
+              <label>Appartement</label>
+              <select name="apt">
+                <option value="rdc">RDC</option>
+                <option value="2eme">2e étage</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Langue du contrat</label>
+              <select name="lang">
+                <option value="fr">Français</option>
+                <option value="en">English</option>
+                <option value="it">Italiano</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Nom du locataire</label>
+              <input type="text" name="nom" required>
+            </div>
+            <div class="form-group">
+              <label>Email</label>
+              <input type="email" name="email" required>
+            </div>
+            <div class="form-group">
+              <label>Téléphone</label>
+              <input type="tel" name="phone">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Arrivée</label>
+              <input type="date" name="start" required>
+            </div>
+            <div class="form-group">
+              <label>Départ</label>
+              <input type="date" name="end" required>
+            </div>
+            <div class="form-group">
+              <label>Adultes</label>
+              <input type="number" name="adults" min="1" max="10" step="1" required>
+            </div>
+            <div class="form-group">
+              <label>Enfants</label>
+              <input type="number" name="children" min="0" max="10" step="1">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Montant total à payer, taxe de séjour incluse (€)</label>
+              <input type="number" name="total" min="0" step="0.01" placeholder="Ex : 600" required>
+            </div>
+          </div>
+        </form>
+
+        <div class="ct-recap" id="contratRecap"></div>
+        <ul class="ct-warnings" id="contratWarnings" style="display:none;"></ul>
+
+        <div style="display:flex;gap:0.75rem;flex-wrap:wrap;">
+          <button type="button" id="contratClose" class="btn btn--outline">Fermer</button>
+        </div>
+
+        <h4 style="margin:1.5rem 0 0;">Aperçu du contrat</h4>
+        <div class="ct-preview" id="contratPreview"></div>
+      </div>
 
       <!-- Formulaire ajout / modif -->
       <div class="admin-form-wrap mt-3">
@@ -568,6 +667,7 @@ function startAdmin() {
   initPeriodesFermees();
   initPasswordManager();
   initOwnerSettings();
+  initContratForm();
 }
 
 // ══════════════════════════════════════════════════
@@ -626,6 +726,7 @@ function renderTable(resas) {
           ${r.statut==="en_attente"?`
             <button onclick="validateResa('${r.id}')" class="btn-action btn-confirm" title="Valider">✓</button>
             <button onclick="refuseResa('${r.id}')" class="btn-action btn-refuse" title="Refuser">✗</button>`:""}
+          ${r.statut==="confirmee"&&(r.apt==="rdc"||r.apt==="2eme")?`<button onclick="prepareContrat('${r.id}')" class="btn-action btn-edit" title="Préparer le contrat">📝</button>`:""}
           ${r.phone?`<button onclick="whatsappResa('${r.id}')" class="btn-action btn-whatsapp" title="Écrire sur WhatsApp">💬</button>`:""}
           <button onclick="editResa('${r.id}')" class="btn-action btn-edit" title="Modifier">✎</button>
           <button onclick="deleteResa('${r.id}')" class="btn-action btn-delete" title="Supprimer">🗑</button>
@@ -1093,6 +1194,108 @@ function initPasswordManager() {
       status.style.color = "#c0392b";
       status.style.display = "block";
     }
+  });
+}
+
+// ── PRÉPARATION DU CONTRAT ──
+// Le formulaire part des données de la réservation ; seules les valeurs du formulaire
+// alimentent le récapitulatif et l'aperçu (rendu par ContratTemplate, js/contrat-template.js).
+let _contratResaId = null;
+let _ownerCache = null;   // prive/proprietaire, relu à chaque ouverture du formulaire
+
+function contratFormData() {
+  const f = document.getElementById("contratForm");
+  const v = name => f.elements[name].value.trim();
+  return {
+    apt: v("apt"), lang: v("lang"),
+    nom: v("nom"), email: v("email"), phone: v("phone"),
+    start: v("start"), end: v("end"),
+    adults: parseInt(v("adults"), 10) || 0,
+    children: parseInt(v("children"), 10) || 0,
+    total: parseFloat(v("total").replace(",", ".")) || 0
+  };
+}
+
+// Problèmes bloquants pour l'envoi (affichés en orange sous le récapitulatif)
+function contratWarnings(d, c) {
+  const w = [];
+  const cap = ContratTemplate.APTS[d.apt]?.capacity;
+  if (!d.nom)   w.push("Nom du locataire manquant.");
+  if (!d.email) w.push("Email du locataire manquant (le lien du contrat lui sera envoyé).");
+  if (!d.start || !d.end || d.end <= d.start) w.push("Dates invalides : le départ doit être après l'arrivée.");
+  if (d.adults < 1) w.push("Au moins 1 adulte.");
+  if (cap && d.adults + d.children > cap) w.push(`Trop d'occupants : ${d.adults + d.children} pour une capacité de ${cap} personnes.`);
+  if (!d.total) w.push("Montant total à saisir.");
+  else if (c && c.rent <= 0) w.push("Le montant total est inférieur ou égal à la taxe de séjour.");
+  if (!_ownerCache?.iban || !_ownerCache?.bic) w.push("IBAN/BIC non enregistrés (réglage en bas de la page).");
+  if (!_ownerCache?.signatureImg) w.push("Signature du propriétaire non enregistrée (réglage en bas de la page).");
+  return w;
+}
+
+function updateContratPreview() {
+  const d = contratFormData();
+  const datesOk = d.start && d.end && d.end > d.start;
+  const c = datesOk ? ContratTemplate.compute(d) : null;
+  const m = x => ContratTemplate.money(x, "fr");
+
+  document.getElementById("contratRecap").innerHTML = c ? `
+    <div><span>Nuits</span><strong>${c.nights}</strong></div>
+    <div><span>Taxe de séjour</span><strong>${m(c.tax)}</strong></div>
+    <div><span>Loyer</span><strong>${m(c.rent)}</strong></div>
+    <div><span>Total</span><strong>${m(c.total)}</strong></div>
+    <div><span>Acompte (30 %)</span><strong>${m(c.deposit)}</strong></div>
+    <div><span>Solde</span><strong>${m(c.balance)}</strong></div>` : "";
+
+  const warnings = contratWarnings(d, c);
+  const ul = document.getElementById("contratWarnings");
+  ul.innerHTML = warnings.map(x => `<li>${escHtml(x)}</li>`).join("");
+  ul.style.display = warnings.length ? "block" : "none";
+
+  const preview = document.getElementById("contratPreview");
+  if (!datesOk) { preview.innerHTML = `<p style="padding:1rem;color:var(--gris);">Aperçu disponible dès que les dates sont valides.</p>`; return; }
+  // Aperçu : signature du propriétaire datée d'aujourd'hui, comme elle le sera à l'envoi
+  preview.innerHTML = ContratTemplate.render({
+    ...d,
+    iban: _ownerCache?.iban, bic: _ownerCache?.bic,
+    ownerSignedAt: new Date().toISOString(),
+    ownerSignatureImg: _ownerCache?.signatureImg
+  });
+}
+
+window.prepareContrat = async id => {
+  const r = (window._reservationsCache||[]).find(x=>x.id===id);
+  if (!r) return;
+  _contratResaId = id;
+  const f = document.getElementById("contratForm");
+  f.elements.apt.value      = r.apt === "2eme" ? "2eme" : "rdc";
+  f.elements.lang.value     = ["fr","en","it"].includes(r.lang) ? r.lang : "fr";
+  f.elements.nom.value      = (r.nom||r.tenant||"").trim();
+  f.elements.email.value    = r.email||"";
+  f.elements.phone.value    = r.phone||"";
+  f.elements.start.value    = r.start||"";
+  f.elements.end.value      = r.end||"";
+  f.elements.adults.value   = parseInt(r.adults, 10) || 1;
+  f.elements.children.value = parseInt(r.children, 10) || 0;
+  f.elements.total.value    = "";
+  document.getElementById("contratTitle").textContent =
+    `Préparer le contrat – ${f.elements.nom.value || "locataire"} (${APT_LABELS[r.apt]||r.apt}, ${fmt(r.start)} → ${fmt(r.end)})`;
+  const wrap = document.getElementById("contratWrap");
+  wrap.style.display = "block";
+  wrap.scrollIntoView({ behavior: "smooth", block: "start" });
+  try { _ownerCache = await getProprietaire(); }
+  catch (e) { console.error(e); _ownerCache = {}; showToast("Impossible de lire l'IBAN et la signature.", "error"); }
+  updateContratPreview();
+  f.elements.total.focus({ preventScroll: true });
+};
+
+function initContratForm() {
+  const f = document.getElementById("contratForm");
+  f.addEventListener("input", updateContratPreview);
+  f.addEventListener("change", updateContratPreview);
+  f.addEventListener("submit", e => e.preventDefault());
+  document.getElementById("contratClose").addEventListener("click", () => {
+    document.getElementById("contratWrap").style.display = "none";
+    _contratResaId = null;
   });
 }
 
