@@ -21,7 +21,7 @@ Signature électronique **simple** (preuve = lien reçu par email + empreinte SH
   - Mentions de signature électronique distinctes propriétaire / locataire + empreinte SHA-256 en bas.
   - Textes validés : balcon au 2ème ; « cuisine équipée (cuisinière, lave-vaisselle, réfrigérateur, etc.) » pour les deux étages ; « couettes, alèses et oreillers » ; linge louable « dans la station (Hola laverie) ou auprès de nous ».
   - **IBAN/BIC** : ne pas les écrire dans le dépôt public → stockés dans Firestore (config lisible par l'admin), injectés au rendu.
-  - **Signature du propriétaire** : dessinée une fois dans l'admin, stockée dans Firestore (lecture admin uniquement côté config ; copiée dans chaque contrat au moment de l'envoi).
+  - **Signature du propriétaire** : image JPEG choisie une fois dans l'admin (réduite à 600 px de large), stockée dans Firestore (`prive/proprietaire`, admin uniquement ; copiée dans chaque contrat au moment de l'envoi).
 - **Après envoi**, pas de modification : uniquement **« annuler et refaire »** (l'ancien lien cesse de fonctionner).
 - **Langue du contrat** : par défaut le champ `lang` de la réservation (déjà enregistré par le formulaire), modifiable dans l'admin.
 - **Emails** : EmailJS (pas de 3ᵉ modèle possible sur l'offre gratuite).
@@ -42,7 +42,7 @@ Signature électronique **simple** (preuve = lien reçu par email + empreinte SH
 - Règles publiées dans la console le 12/12/2026 (commit d7f6dc4) ; `firestore.rules` du dépôt en est la copie exacte : toute modification doit être recollée dans la console.
 - `reservations` et `periodes_fermees` : lecture/écriture publiques (inchangé, la page famille écrit sans Firebase Auth).
 - `config` : lecture publique (`config/auth` pour la page famille), écriture admin uniquement.
-- `prive` : admin uniquement → y stocker IBAN, BIC et signature du propriétaire (ex. document `prive/proprietaire`).
+- `prive` : admin uniquement → document `prive/proprietaire` { `iban` (groupé par 4), `bic`, `signatureImg` (dataURL JPEG), `updatedAt` }.
 - `contrats/{jeton}` : `get` public, `list`/`create`/`delete` admin ; le locataire peut seulement passer `envoye` → `ouvert` (`openedAt` = horodatage serveur) puis signer une fois (`envoye`/`ouvert` → `signe`, champs `adresse1`, `adresse2`, `tenantName`, `tenantSignatureImg` PNG ≤ 300 Ko, `tenantSignedAt` = `serverTimestamp()`, `hash` SHA-256 hexa, `userAgent`). Statut `annule` : posé par l'admin, bloque le locataire.
 - Admin identifié par son UID Firebase Auth dans `isAdmin()`.
 - Point plus large restant : `reservations` est lisible par tous (emails, téléphones). Piste : collection publique ne contenant que les dates occupées pour les calendriers.
@@ -55,7 +55,8 @@ Signature électronique **simple** (preuve = lien reçu par email + empreinte SH
 
 ## Prochaine étape
 
+Réglage IBAN/BIC + signature JPEG du propriétaire : fait (onglet « Gestion des réservations » de l'admin, `getProprietaire`/`setProprietaire` dans `js/firebase-db.js`).
+
 Parcours admin « Préparer le contrat » dans `pages/admin.html` :
-1. Réglages : saisie IBAN/BIC et signature dessinée du propriétaire, stockées dans `prive/proprietaire`.
-2. Formulaire de préparation (réservations confirmées rdc/2eme) avec récap calculé et aperçu via `ContratTemplate.render`.
-3. « Signer et envoyer » : création de `contrats/{jeton}` (statut `envoye`) avec les noms de champs ci-dessus, email via le modèle générique, colonne « Contrat » dans le tableau.
+1. Formulaire de préparation (réservations confirmées rdc/2eme) avec récap calculé et aperçu via `ContratTemplate.render`.
+2. « Signer et envoyer » : création de `contrats/{jeton}` (statut `envoye`) avec les noms de champs ci-dessus, email via le modèle générique, colonne « Contrat » dans le tableau.
