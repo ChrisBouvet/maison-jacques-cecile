@@ -175,6 +175,9 @@
     }
     .ct-recap span { display: block; font-size: 0.72rem; color: var(--gris); text-transform: uppercase; letter-spacing: 0.06em; }
     .ct-recap strong { font-size: 1.05rem; color: var(--brun); }
+    .ct-badge { padding: 2px 8px; border-radius: 20px; font-size: 0.72rem; font-weight: 500; border: 1px solid; white-space: nowrap; }
+    .ct-existing-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.75rem; }
+    .ct-link { font-size: 0.8rem; word-break: break-all; }
     .ct-warnings { margin: 0.5rem 0 1rem; padding-left: 1.2rem; color: #a0611b; font-size: 0.85rem; }
     .ct-preview {
       border: 1px solid var(--or-clair);
@@ -242,11 +245,11 @@
         <table class="planning-table" id="reservationTable">
           <thead>
             <tr>
-              <th>Appartement</th><th>Arrivée</th><th>Départ</th><th>Locataire</th><th>Statut</th><th>Message</th><th>Actions</th>
+              <th>Appartement</th><th>Arrivée</th><th>Départ</th><th>Locataire</th><th>Statut</th><th>Contrat</th><th>Message</th><th>Actions</th>
             </tr>
           </thead>
           <tbody id="reservationTableBody">
-            <tr><td colspan="7" style="text-align:center;color:var(--gris);font-style:italic;padding:1.5rem;">Chargement…</td></tr>
+            <tr><td colspan="8" style="text-align:center;color:var(--gris);font-style:italic;padding:1.5rem;">Chargement…</td></tr>
           </tbody>
         </table>
       </div>
@@ -314,10 +317,12 @@
           </div>
         </form>
 
+        <div class="info-box" id="contratExisting" style="display:none;margin-bottom:1rem;"></div>
         <div class="ct-recap" id="contratRecap"></div>
         <ul class="ct-warnings" id="contratWarnings" style="display:none;"></ul>
 
         <div style="display:flex;gap:0.75rem;flex-wrap:wrap;">
+          <button type="button" id="contratSend" class="btn btn--or">✍ Signer et envoyer</button>
           <button type="button" id="contratClose" class="btn btn--outline">Fermer</button>
         </div>
 
@@ -583,7 +588,8 @@ import { subscribeAll, subscribePeriodesStore, isRangeFermee, linkArrivalDepartu
                                 from "../js/calendar-firebase.js";
 import { addReservation, updateReservation, deleteReservation,
          addPeriodeFermee, deletePeriodeFermee,
-         hashPassword, setFamilleHash, getProprietaire, setProprietaire }
+         hashPassword, setFamilleHash, getProprietaire, setProprietaire,
+         newContratToken, createContrat, updateContrat, subscribeContrats }
                                 from "../js/firebase-db.js";
 
 const FIREBASE_CONFIG = {
@@ -668,6 +674,11 @@ function startAdmin() {
   initPasswordManager();
   initOwnerSettings();
   initContratForm();
+  subscribeContrats(list => {
+    _contrats = list;
+    renderTable(window._reservationsCache || []);
+    if (_contratResaId) refreshContratState();
+  });
 }
 
 // ══════════════════════════════════════════════════
@@ -707,7 +718,7 @@ function renderTable(resas) {
   const sorted = sortReservations(resas || []);
   window._reservationsCache = sorted;
   if (sorted.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--gris);font-style:italic;padding:1.5rem;">Aucune réservation.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--gris);font-style:italic;padding:1.5rem;">Aucune réservation.</td></tr>`;
     renderPagination(0);
     return;
   }
@@ -720,6 +731,7 @@ function renderTable(resas) {
       <td>${fmt(r.start)}</td><td>${fmt(r.end)}</td>
       <td>${r.nom||r.tenant||"—"}<br><span style="font-size:0.78rem;color:var(--gris)">${r.email||""}</span></td>
       <td>${statusBadge(r.statut)}</td>
+      <td>${contratBadge(r)}</td>
       <td style="font-size:0.8rem;color:var(--gris)">${r.message||r.notes||""}</td>
       <td>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
@@ -1232,8 +1244,8 @@ function contratWarnings(d, c) {
   return w;
 }
 
-function updateContratPreview() {
-  const d = contratFormData();
+function updateContratPreview(sent = null) {
+  const d = sent ? { ...sent } : contratFormData();
   const datesOk = d.start && d.end && d.end > d.start;
   const c = datesOk ? ContratTemplate.compute(d) : null;
   const m = x => ContratTemplate.money(x, "fr");
@@ -1246,13 +1258,15 @@ function updateContratPreview() {
     <div><span>Acompte (30 %)</span><strong>${m(c.deposit)}</strong></div>
     <div><span>Solde</span><strong>${m(c.balance)}</strong></div>` : "";
 
-  const warnings = contratWarnings(d, c);
+  const warnings = sent ? [] : contratWarnings(d, c);
   const ul = document.getElementById("contratWarnings");
   ul.innerHTML = warnings.map(x => `<li>${escHtml(x)}</li>`).join("");
   ul.style.display = warnings.length ? "block" : "none";
 
   const preview = document.getElementById("contratPreview");
   if (!datesOk) { preview.innerHTML = `<p style="padding:1rem;color:var(--gris);">Aperçu disponible dès que les dates sont valides.</p>`; return; }
+  // Contrat envoyé : rendu tel qu'il a été figé (avec la signature du locataire s'il a signé)
+  if (sent) { preview.innerHTML = ContratTemplate.render(sent); return; }
   // Aperçu : signature du propriétaire datée d'aujourd'hui, comme elle le sera à l'envoi
   preview.innerHTML = ContratTemplate.render({
     ...d,
@@ -1262,11 +1276,123 @@ function updateContratPreview() {
   });
 }
 
+// ── CONTRATS ENVOYÉS ──
+// Collection contrats/{jeton} (cf. firestore.rules). Statuts : envoye → ouvert → signe, ou annule.
+// Un contrat envoyé ne se modifie pas : on l'annule (le lien cesse de fonctionner) et on en refait un.
+const SITE_URL = "https://maison-jacques-cecile.fr";
+let _contrats = [];
+
+const contratUrl = token => `${SITE_URL}/pages/contrat.html?t=${encodeURIComponent(token)}`;
+
+// Contrat en cours d'une réservation : le plus récent non annulé
+function activeContrat(resaId) {
+  return _contrats
+    .filter(c => c.resaId === resaId && c.statut !== "annule")
+    .sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""))[0] || null;
+}
+
+const CONTRAT_STATUTS = {
+  afaire: { label: "À faire", bg: "#F3F1EC", color: "#7A7062", border: "#C9C2B4" },
+  envoye: { label: "Envoyé",  bg: "#FAEEDA", color: "#633806", border: "#EF9F27" },
+  ouvert: { label: "Ouvert",  bg: "#E6F1FB", color: "#185FA5", border: "#378ADD" },
+  signe:  { label: "Signé",   bg: "#EAF3DE", color: "#3B6D11", border: "#639922" },
+};
+function contratBadge(r) {
+  if (r.statut !== "confirmee" || (r.apt !== "rdc" && r.apt !== "2eme")) return "";
+  const c = activeContrat(r.id);
+  const s = CONTRAT_STATUTS[c ? c.statut : "afaire"] || CONTRAT_STATUTS.afaire;
+  return `<span class="ct-badge" style="background:${s.bg};color:${s.color};border-color:${s.border}">${s.label}</span>`;
+}
+
+// Email du lien (envoi et relance), dans la langue du contrat, via le modèle générique
+const CONTRAT_MAIL_TEXTS = {
+  fr: {
+    subject:  "Votre contrat de location à signer – Maison Jacques & Cécile",
+    reminder: "Rappel : votre contrat de location à signer – Maison Jacques & Cécile",
+    intro:    (apt, s, e) => `Voici le contrat de location ${apt} pour votre séjour du ${s} au ${e}. Merci de le lire puis de le signer en ligne : cela ne prend que quelques minutes.`,
+    remind:   (apt, s, e) => `Petit rappel : le contrat de location ${apt} pour votre séjour du ${s} au ${e} n'est pas encore signé. Vous pouvez le lire et le signer en ligne en quelques minutes.`,
+    button:   "Lire et signer le contrat",
+    fallback: "Si le bouton ne fonctionne pas, copiez ce lien dans votre navigateur :",
+    note:     "Ce lien vous est personnel. Pour toute question, il vous suffit de répondre à cet email."
+  },
+  en: {
+    subject:  "Your rental contract to sign – Maison Jacques & Cécile",
+    reminder: "Reminder: your rental contract to sign – Maison Jacques & Cécile",
+    intro:    (apt, s, e) => `Here is the rental contract ${apt} for your stay from ${s} to ${e}. Please read it and sign it online: it only takes a few minutes.`,
+    remind:   (apt, s, e) => `A quick reminder: the rental contract ${apt} for your stay from ${s} to ${e} has not been signed yet. You can read and sign it online in a few minutes.`,
+    button:   "Read and sign the contract",
+    fallback: "If the button does not work, copy this link into your browser:",
+    note:     "This link is personal to you. If you have any questions, simply reply to this email."
+  },
+  it: {
+    subject:  "Il suo contratto di locazione da firmare – Maison Jacques & Cécile",
+    reminder: "Promemoria: il suo contratto di locazione da firmare – Maison Jacques & Cécile",
+    intro:    (apt, s, e) => `Ecco il contratto di locazione ${apt} per il suo soggiorno dal ${s} al ${e}. La preghiamo di leggerlo e di firmarlo online: bastano pochi minuti.`,
+    remind:   (apt, s, e) => `Un piccolo promemoria: il contratto di locazione ${apt} per il suo soggiorno dal ${s} al ${e} non è ancora firmato. Può leggerlo e firmarlo online in pochi minuti.`,
+    button:   "Leggere e firmare il contratto",
+    fallback: "Se il pulsante non funziona, copi questo link nel browser:",
+    note:     "Questo link è personale. Per qualsiasi domanda, basta rispondere a questa email."
+  }
+};
+
+function sendContratEmail(c, reminder = false) {
+  const lang = CONTRAT_MAIL_TEXTS[c.lang] ? c.lang : "fr";
+  const t = CONTRAT_MAIL_TEXTS[lang];
+  const apt = WA_APT_NAMES[lang][c.apt] || c.apt;
+  const url = contratUrl(c.id);
+  const contenu = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5;color:#222;">
+<p>${escHtml(CONFIRM_TEXTS[lang].mail_greeting)}${c.nom ? " " + escHtml(c.nom) : ""},</p>
+<p>${escHtml((reminder ? t.remind : t.intro)(apt, fmt(c.start), fmt(c.end)))}</p>
+<p style="margin:24px 0;"><a href="${escHtml(url)}" style="background:#5C4A32;color:#fff;text-decoration:none;padding:12px 22px;border-radius:4px;display:inline-block;">${escHtml(t.button)}</a></p>
+<p style="font-size:13px;color:#666;">${escHtml(t.fallback)}<br><a href="${escHtml(url)}">${escHtml(url)}</a></p>
+<p>${escHtml(t.note)}</p>
+<p>${escHtml(CONFIRM_TEXTS[lang].mail_signoff)}<br>Christophe<br><a href="${SITE_URL}">maison-jacques-cecile.fr</a></p>
+</div>`;
+  return sendEmail(EMAILJS_CONFIRM_TEMPLATE_ID, {
+    to_email: c.email,
+    sujet:    reminder ? t.reminder : t.subject,
+    contenu
+  });
+}
+
+// Affiche l'état du contrat de la réservation ouverte : formulaire libre (aucun contrat
+// en cours) ou figé sur le contrat envoyé, avec ses actions.
+function refreshContratState() {
+  const f = document.getElementById("contratForm");
+  const box = document.getElementById("contratExisting");
+  const sendBtn = document.getElementById("contratSend");
+  const c = activeContrat(_contratResaId);
+  [...f.elements].forEach(el => { el.disabled = !!c; });
+  sendBtn.style.display = c ? "none" : "";
+  if (!c) { box.style.display = "none"; updateContratPreview(); return; }
+
+  const when = iso => iso ? new Date(iso).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }) : "";
+  const lines = [`Contrat <strong>${CONTRAT_STATUTS[c.statut]?.label.toLowerCase() || escHtml(c.statut)}</strong>`];
+  if (c.sentAt) lines.push(`envoyé le ${when(c.sentAt)} à ${escHtml(c.email)}`);
+  if (c.lastReminderAt) lines.push(`relancé le ${when(c.lastReminderAt)}`);
+  box.innerHTML = `
+    <div>${lines.join(" · ")}</div>
+    <div class="ct-link">Lien : <a href="${escHtml(contratUrl(c.id))}" target="_blank" rel="noopener">${escHtml(contratUrl(c.id))}</a></div>
+    <div class="ct-existing-actions">
+      <button type="button" class="btn btn--outline" data-ct-action="copy">📋 Copier le lien</button>
+      ${c.statut !== "signe" ? `
+        <button type="button" class="btn btn--outline" data-ct-action="remind">✉ Relancer par email</button>
+        <button type="button" class="btn btn--outline" data-ct-action="cancel" style="color:#c0392b;border-color:#c0392b;">✗ Annuler et refaire</button>` : ""}
+    </div>`;
+  box.style.display = "block";
+
+  // Le formulaire et l'aperçu montrent le contrat tel qu'il a été envoyé
+  ["apt","lang","nom","email","phone","start","end","adults","children","total"]
+    .forEach(k => { if (f.elements[k]) f.elements[k].value = c[k] ?? ""; });
+  updateContratPreview(c);
+}
+
 window.prepareContrat = async id => {
   const r = (window._reservationsCache||[]).find(x=>x.id===id);
   if (!r) return;
   _contratResaId = id;
   const f = document.getElementById("contratForm");
+  [...f.elements].forEach(el => { el.disabled = false; });
   f.elements.apt.value      = r.apt === "2eme" ? "2eme" : "rdc";
   f.elements.lang.value     = ["fr","en","it"].includes(r.lang) ? r.lang : "fr";
   f.elements.nom.value      = (r.nom||r.tenant||"").trim();
@@ -1278,21 +1404,88 @@ window.prepareContrat = async id => {
   f.elements.children.value = parseInt(r.children, 10) || 0;
   f.elements.total.value    = "";
   document.getElementById("contratTitle").textContent =
-    `Préparer le contrat – ${f.elements.nom.value || "locataire"} (${APT_LABELS[r.apt]||r.apt}, ${fmt(r.start)} → ${fmt(r.end)})`;
+    `Contrat – ${f.elements.nom.value || "locataire"} (${APT_LABELS[r.apt]||r.apt}, ${fmt(r.start)} → ${fmt(r.end)})`;
   const wrap = document.getElementById("contratWrap");
   wrap.style.display = "block";
   wrap.scrollIntoView({ behavior: "smooth", block: "start" });
   try { _ownerCache = await getProprietaire(); }
   catch (e) { console.error(e); _ownerCache = {}; showToast("Impossible de lire l'IBAN et la signature.", "error"); }
-  updateContratPreview();
-  f.elements.total.focus({ preventScroll: true });
+  refreshContratState();
+  if (!activeContrat(id)) f.elements.total.focus({ preventScroll: true });
 };
+
+async function sendNewContrat() {
+  const resaId = _contratResaId;
+  if (!resaId || activeContrat(resaId)) return;
+  const d = contratFormData();
+  const c = (d.start && d.end && d.end > d.start) ? ContratTemplate.compute(d) : null;
+  const warnings = contratWarnings(d, c);
+  if (warnings.length) { showToast("Contrat incomplet : voir les points en orange.", "error"); return; }
+  if (!confirm(`Signer le contrat et envoyer le lien à ${d.email} ?\n\nUne fois envoyé, il ne pourra plus être modifié (seulement annulé et refait).`)) return;
+
+  const btn = document.getElementById("contratSend");
+  btn.disabled = true;
+  const token = newContratToken();
+  const now = new Date().toISOString();
+  const contrat = {
+    ...d,
+    total: c.total,
+    resaId,
+    iban: _ownerCache.iban, bic: _ownerCache.bic,
+    ownerSignatureImg: _ownerCache.signatureImg,
+    ownerSignedAt: now
+  };
+  try {
+    await createContrat(token, contrat);
+  } catch (e) {
+    console.error(e);
+    showToast("Erreur : le contrat n'a pas pu être créé.", "error");
+    btn.disabled = false;
+    return;
+  }
+  btn.disabled = false;
+  try {
+    await sendContratEmail({ id: token, ...contrat });
+    await updateContrat(token, { sentAt: new Date().toISOString() });
+    showToast(`Contrat envoyé à ${d.email}.`, "success");
+  } catch (e) {
+    console.warn("EmailJS error :", e);
+    showToast("Contrat créé, mais l'email n'a pas pu être envoyé : copiez le lien.", "error");
+  }
+}
+
+async function onContratAction(action) {
+  const c = activeContrat(_contratResaId);
+  if (!c) return;
+  if (action === "copy") {
+    try { await navigator.clipboard.writeText(contratUrl(c.id)); showToast("Lien copié.", "success"); }
+    catch { prompt("Copiez le lien :", contratUrl(c.id)); }
+  } else if (action === "remind") {
+    if (!confirm(`Renvoyer le lien du contrat à ${c.email} ?`)) return;
+    try {
+      await sendContratEmail(c, true);
+      await updateContrat(c.id, { lastReminderAt: new Date().toISOString() });
+      showToast(`Relance envoyée à ${c.email}.`, "success");
+    } catch (e) { console.warn(e); showToast("La relance n'a pas pu être envoyée.", "error"); }
+  } else if (action === "cancel") {
+    if (!confirm("Annuler ce contrat ? Le lien envoyé cessera de fonctionner et vous pourrez préparer un nouveau contrat.")) return;
+    try {
+      await updateContrat(c.id, { statut: "annule", cancelledAt: new Date().toISOString() });
+      showToast("Contrat annulé : vous pouvez en préparer un nouveau.", "success");
+    } catch (e) { console.error(e); showToast("Erreur lors de l'annulation.", "error"); }
+  }
+}
 
 function initContratForm() {
   const f = document.getElementById("contratForm");
-  f.addEventListener("input", updateContratPreview);
-  f.addEventListener("change", updateContratPreview);
+  f.addEventListener("input", () => updateContratPreview());
+  f.addEventListener("change", () => updateContratPreview());
   f.addEventListener("submit", e => e.preventDefault());
+  document.getElementById("contratSend").addEventListener("click", sendNewContrat);
+  document.getElementById("contratExisting").addEventListener("click", e => {
+    const btn = e.target.closest("[data-ct-action]");
+    if (btn) onContratAction(btn.dataset.ctAction);
+  });
   document.getElementById("contratClose").addEventListener("click", () => {
     document.getElementById("contratWrap").style.display = "none";
     _contratResaId = null;

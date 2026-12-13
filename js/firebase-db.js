@@ -152,3 +152,34 @@ export async function setProprietaire(data) {
   await setDoc(doc(db, "prive", "proprietaire"),
                { ...data, updatedAt: new Date().toISOString() }, { merge: true });
 }
+
+// ══════════════════════════════════════════════════
+//  CONTRATS DE LOCATION
+//  Document contrats/{jeton} : le jeton aléatoire est l'identifiant envoyé au locataire.
+//  Création, listage et annulation réservés à l'admin (cf. firestore.rules).
+// ══════════════════════════════════════════════════
+const COL_CONTRATS = "contrats";
+
+// Jeton imprévisible (122 bits d'aléa), utilisé dans le lien pages/contrat.html?t=…
+export function newContratToken() {
+  return crypto.randomUUID();
+}
+
+export async function createContrat(token, data) {
+  await setDoc(doc(db, COL_CONTRATS, token), {
+    ...data,
+    statut: "envoye",
+    createdAt: new Date().toISOString()
+  });
+}
+
+export async function updateContrat(token, data) {
+  await updateDoc(doc(db, COL_CONTRATS, token), data);
+}
+
+// Écoute temps réel de tous les contrats (admin uniquement)
+export function subscribeContrats(callback) {
+  return onSnapshot(collection(db, COL_CONTRATS), snap => {
+    callback(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+  }, err => console.error("Firestore contrats error:", err));
+}
