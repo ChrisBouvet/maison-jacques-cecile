@@ -23,9 +23,9 @@ function fmtShort(dateStr) {
 }
 
 const STATUS_LABELS = {
-  fr: { en_attente: "En attente", confirmee: "Non disponible", famille: "Non disponible", refusee: "Refusée", ferme: "Non encore ouvert à la location" },
-  en: { en_attente: "Pending",    confirmee: "Not available",  famille: "Not available",  refusee: "Refused",  ferme: "Not yet open for booking" },
-  it: { en_attente: "In attesa",  confirmee: "Non disponibile", famille: "Non disponibile", refusee: "Rifiutata", ferme: "Non ancora aperto alle prenotazioni" }
+  fr: { en_attente: "En attente", confirmee: "Non disponible", refusee: "Refusée", ferme: "Non encore ouvert à la location" },
+  en: { en_attente: "Pending",    confirmee: "Not available",  refusee: "Refused",  ferme: "Not yet open for booking" },
+  it: { en_attente: "In attesa",  confirmee: "Non disponibile", refusee: "Rifiutata", ferme: "Non ancora aperto alle prenotazioni" }
 };
 
 function statusLabel(statut) {
@@ -206,7 +206,7 @@ export class FirebaseCalendar {
           // Pas de période fermée : affichage normal selon statut
           if (resa.statut === "en_attente") {
             cell.classList.add("pending");
-          } else if (resa.type === "famille" || resa.statut === "famille" || resa.apt === "famille") {
+          } else if (resa.type === "famille" || resa.apt === "famille") {
             cell.classList.add("reserved-family");
           } else {
             cell.classList.add("booked");
@@ -287,7 +287,7 @@ export class CombinedCalendar {
     const resa = this._resaFor(apt, dateStr);
     if (!resa) return "free";
     if (resa.statut === "en_attente") return "pending";
-    if (apt === "famille" || resa.type === "famille" || resa.statut === "famille") return "famille";
+    if (apt === "famille" || resa.type === "famille") return "famille";
     return "booked";
   }
 
@@ -525,8 +525,9 @@ export function initResaForms() {
         await addReservation({
           apt, nom, email, phone, start, end, adults, children, pets, message,
           statut: "en_attente",
-          type: "locataire",
-          origine: "site web",
+          // Formulaire de la page famille (data-type="famille") : séjour de la famille
+          type: form.dataset.type === "famille" ? "famille" : "locataire",
+          origine: form.dataset.type === "famille" ? "" : "site web",
           lang
         });
 

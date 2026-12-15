@@ -165,10 +165,9 @@ document.addEventListener("click", e => {
 //  ACTIONS ADMIN
 // ══════════════════════════════════════════════════
 
-// "Valider" : passe une demande en attente en confirmée (ou "famille" si apt = famille)
+// "Valider" : passe une demande en attente en confirmée (la famille se distingue par type = "famille")
 window.validateResa = async (id) => {
-  const r = (window._reservationsCache || []).find(x => x.id === id);
-  const statut = (r && (r.apt === "famille" || r.type === "famille")) ? "famille" : "confirmee";
+  const statut = "confirmee";
   try {
     await updateReservation(id, { statut });
     showToast("Réservation validée !", "success");

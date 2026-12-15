@@ -382,7 +382,6 @@
               <select name="statut">
                 <option value="confirmee">Confirmée</option>
                 <option value="en_attente">En attente</option>
-                <option value="famille">Famille (occupé)</option>
                 <option value="refusee">Refusée</option>
               </select>
             </div>
@@ -727,15 +726,16 @@ function statusBadge(statut) {
     en_attente: { label: "En attente", bg: "#FAEEDA", color: "#633806", border: "#EF9F27" },
     confirmee:  { label: "Confirmée",  bg: "#EAF3DE", color: "#3B6D11", border: "#639922" },
     refusee:    { label: "Refusée",    bg: "#FCEBEB", color: "#A32D2D", border: "#E24B4A" },
-    famille:    { label: "Famille",    bg: "#E6F1FB", color: "#185FA5", border: "#378ADD" },
   };
   const s = map[statut] || map.en_attente;
   return `<span style="padding:2px 8px;border-radius:20px;font-size:0.72rem;font-weight:500;background:${s.bg};color:${s.color};border:1px solid ${s.border}">${s.label}</span>`;
 }
+// Séjour de la famille (type « famille ») : étiquette affichée à côté du statut
+const FAMILLE_TAG = `<span style="padding:2px 8px;border-radius:20px;font-size:0.72rem;font-weight:500;background:#E6F1FB;color:#185FA5;border:1px solid #378ADD">Famille</span>`;
 
 function fmt(d) { if (!d) return "—"; const [y,m,j]=d.split("-"); return `${j}/${m}/${y}`; }
 
-const STATUT_ORDER = { en_attente: 0, famille: 1, confirmee: 2, refusee: 3 };
+const STATUT_ORDER = { en_attente: 0, confirmee: 1, refusee: 2 };
 
 function sortReservations(resas) {
   return [...resas].sort((a, b) => {
@@ -760,10 +760,11 @@ function fmtModif(iso) {
   return d.toLocaleDateString("fr-FR") + `<br><span style="font-size:0.78rem;color:var(--gris)">${d.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})}</span>`;
 }
 // État du contrat d'une réservation (clé de CONTRAT_STATUTS), ou null si sans objet :
-// pas de contrat pour la famille ni pour les réservations non confirmées, et pas de
-// « À faire » une fois le séjour terminé (un contrat déjà envoyé garde son état).
+// pas de contrat pour le 1er étage, les séjours de la famille ni les réservations non
+// confirmées, et pas de « À faire » une fois le séjour terminé (un contrat déjà envoyé
+// garde son état).
 function contratStatut(r) {
-  if (r.statut !== "confirmee" || (r.apt !== "rdc" && r.apt !== "2eme")) return null;
+  if (r.statut !== "confirmee" || r.type === "famille" || (r.apt !== "rdc" && r.apt !== "2eme")) return null;
   const c = activeContrat(r.id);
   if (c) return CONTRAT_STATUTS[c.statut] ? c.statut : "afaire";
   return r.end && r.end < todayStr() ? null : "afaire";
@@ -775,7 +776,7 @@ function contratLabel(r) {
 // Libellés des origines (valeurs du select « Origine » du formulaire)
 const ORIGINE_LABELS = { "site web": "Site web", abritel: "Abritel", leboncoin: "Le Bon Coin", connaissances: "Connaissances" };
 const origineLabel = r => ORIGINE_LABELS[r.origine] || r.origine || "";
-const STATUT_LABELS = { en_attente: "En attente", confirmee: "Confirmée", refusee: "Refusée", famille: "Famille" };
+const STATUT_LABELS = { en_attente: "En attente", confirmee: "Confirmée", refusee: "Refusée" };
 
 // Valeur de tri d'une colonne (texte comparé alphabétiquement, dates YYYY-MM-DD / ISO chronologiquement)
 const SORT_VALUE = {
@@ -834,7 +835,7 @@ function renderTable(resas) {
       <td>${APT_LABELS[r.apt]||r.apt||"—"}</td>
       <td>${fmt(r.start)}</td><td>${fmt(r.end)}</td>
       <td>${r.nom||r.tenant||"—"}<br><span style="font-size:0.78rem;color:var(--gris)">${r.email||""}</span></td>
-      <td>${statusBadge(r.statut)}</td>
+      <td><div style="display:flex;gap:4px;flex-wrap:wrap;">${statusBadge(r.statut)}${r.type==="famille"?FAMILLE_TAG:""}</div></td>
       <td>${contratBadge(r)}</td>
       <td>${escHtml(origineLabel(r))}</td>
       <td style="white-space:nowrap;">${fmtModif(lastModif(r))}</td>
@@ -844,7 +845,7 @@ function renderTable(resas) {
           ${r.statut==="en_attente"?`
             <button onclick="validateResa('${r.id}')" class="btn-action btn-confirm" title="Valider">✓</button>
             <button onclick="refuseResa('${r.id}')" class="btn-action btn-refuse" title="Refuser">✗</button>`:""}
-          ${r.statut==="confirmee"&&(r.apt==="rdc"||r.apt==="2eme")&&!(r.end&&r.end<today)?`<button onclick="prepareContrat('${r.id}')" class="btn-action btn-edit" title="Préparer le contrat">📝</button>`:""}
+          ${r.statut==="confirmee"&&r.type!=="famille"&&(r.apt==="rdc"||r.apt==="2eme")&&!(r.end&&r.end<today)?`<button onclick="prepareContrat('${r.id}')" class="btn-action btn-edit" title="Préparer le contrat">📝</button>`:""}
           ${r.phone?`<button onclick="whatsappResa('${r.id}')" class="btn-action btn-whatsapp" title="Écrire sur WhatsApp">💬</button>`:""}
           <button onclick="editResa('${r.id}')" class="btn-action btn-edit" title="Modifier">✎</button>
           <button onclick="deleteResa('${r.id}')" class="btn-action btn-delete" title="Supprimer">🗑</button>
@@ -995,9 +996,9 @@ function sendConfirmationEmail(r) {
 // ── ACTIONS ──
 window.validateResa = async id => {
   const r = (window._reservationsCache||[]).find(x=>x.id===id);
-  const statut = (r&&r.apt==="famille") ? "famille" : "confirmee";
-  // Email au locataire uniquement pour les appartements loués, si une adresse est renseignée
-  const notify = EMAILJS_CONFIRM_TEMPLATE_ID && r && (r.apt==="rdc"||r.apt==="2eme") && r.email;
+  const statut = "confirmee";   // la famille se distingue par type = "famille", pas par le statut
+  // Email au locataire uniquement pour les appartements loués (hors séjours de la famille), si une adresse est renseignée
+  const notify = EMAILJS_CONFIRM_TEMPLATE_ID && r && r.type!=="famille" && (r.apt==="rdc"||r.apt==="2eme") && r.email;
   if (notify && !confirm(`Confirmer la réservation et envoyer l'email de confirmation à ${r.email} ?`)) return;
   try { await updateReservation(id,{statut}); }
   catch { showToast("Erreur.","error"); return; }
@@ -1213,7 +1214,7 @@ async function renderStats() {
   // KPIs
   document.getElementById("statTotal").textContent      = resas.length;
   document.getElementById("statEnAttente").textContent  = resas.filter(r=>r.statut==="en_attente").length;
-  document.getElementById("statConfirmees").textContent = resas.filter(r=>r.statut==="confirmee").length;
+  document.getElementById("statConfirmees").textContent = resas.filter(r=>r.statut==="confirmee"&&r.type!=="famille").length;
 
   function nights(r) {
     if (!r.start||!r.end) return 0;
