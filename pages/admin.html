@@ -35,7 +35,7 @@
     .resa-pagesize { margin-left: auto; font-size: 0.8rem; color: var(--gris); display: flex; align-items: center; gap: 0.4rem; }
     .resa-pagesize select { padding: 0.25rem 0.4rem; border: 1px solid var(--or-clair); border-radius: var(--radius); font-family: 'Jost', sans-serif; }
     .planning-table th.sortable { cursor: pointer; user-select: none; }
-    /* Tableau compact pour que les 9 colonnes tiennent dans la largeur */
+    /* Tableau compact pour que les 10 colonnes tiennent dans la largeur */
     #reservationTable th { padding: 0.6rem 0.55rem; letter-spacing: 0.03em; font-size: 0.72rem; }
     #reservationTable td { padding: 0.6rem 0.55rem; }
     #reservationTable td.resa-msg { max-width: 200px; }
@@ -270,11 +270,11 @@
         <table class="planning-table" id="reservationTable">
           <thead>
             <tr>
-              <th class="sortable" data-sort="apt">Appartement</th><th class="sortable" data-sort="start">Arrivée</th><th class="sortable" data-sort="end">Départ</th><th class="sortable" data-sort="nom">Locataire</th><th class="sortable" data-sort="statut">Statut</th><th class="sortable" data-sort="contrat">Contrat</th><th class="sortable" data-sort="modif">Dernière modif.</th><th>Message</th><th>Actions</th>
+              <th class="sortable" data-sort="apt">Appartement</th><th class="sortable" data-sort="start">Arrivée</th><th class="sortable" data-sort="end">Départ</th><th class="sortable" data-sort="nom">Locataire</th><th class="sortable" data-sort="statut">Statut</th><th class="sortable" data-sort="contrat">Contrat</th><th class="sortable" data-sort="origine">Origine</th><th class="sortable" data-sort="modif">Dernière modif.</th><th>Message</th><th>Actions</th>
             </tr>
           </thead>
           <tbody id="reservationTableBody">
-            <tr><td colspan="9" style="text-align:center;color:var(--gris);font-style:italic;padding:1.5rem;">Chargement…</td></tr>
+            <tr><td colspan="10" style="text-align:center;color:var(--gris);font-style:italic;padding:1.5rem;">Chargement…</td></tr>
           </tbody>
         </table>
       </div>
@@ -772,6 +772,9 @@ function contratLabel(r) {
   const k = contratStatut(r);
   return k ? CONTRAT_STATUTS[k].label : "";
 }
+// Libellés des origines (valeurs du select « Origine » du formulaire)
+const ORIGINE_LABELS = { "site web": "Site web", abritel: "Abritel", leboncoin: "Le Bon Coin", connaissances: "Connaissances" };
+const origineLabel = r => ORIGINE_LABELS[r.origine] || r.origine || "";
 const STATUT_LABELS = { en_attente: "En attente", confirmee: "Confirmée", refusee: "Refusée", famille: "Famille" };
 
 // Valeur de tri d'une colonne (texte comparé alphabétiquement, dates YYYY-MM-DD / ISO chronologiquement)
@@ -782,6 +785,7 @@ const SORT_VALUE = {
   nom:     r => r.nom || r.tenant || "",
   statut:  r => STATUT_LABELS[r.statut] || r.statut || "",
   contrat: r => contratLabel(r),
+  origine: r => origineLabel(r),
   modif:   r => lastModif(r)
 };
 const collator = new Intl.Collator("fr", { sensitivity: "base", numeric: true });
@@ -801,7 +805,7 @@ function matchesSearch(r, q) {
   if (!q) return true;
   const values = Object.entries(r)
     .filter(([k, v]) => k !== "id" && v != null && typeof v !== "object").map(([, v]) => v);
-  values.push(APT_LABELS[r.apt], STATUT_LABELS[r.statut], contratLabel(r),
+  values.push(APT_LABELS[r.apt], STATUT_LABELS[r.statut], contratLabel(r), origineLabel(r),
               fmt(r.start), fmt(r.end), lastModif(r) ? new Date(lastModif(r)).toLocaleDateString("fr-FR") : "");
   return values.some(v => normalize(v).includes(q));
 }
@@ -817,7 +821,7 @@ function renderTable(resas) {
   const q = normalize(_search.trim());
   const sorted = applySort(window._reservationsCache.filter(r => matchesSearch(r, q)));
   if (sorted.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;color:var(--gris);font-style:italic;padding:1.5rem;">${q ? "Aucune réservation ne correspond à la recherche." : "Aucune réservation."}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="10" style="text-align:center;color:var(--gris);font-style:italic;padding:1.5rem;">${q ? "Aucune réservation ne correspond à la recherche." : "Aucune réservation."}</td></tr>`;
     renderPagination(0);
     return;
   }
@@ -832,6 +836,7 @@ function renderTable(resas) {
       <td>${r.nom||r.tenant||"—"}<br><span style="font-size:0.78rem;color:var(--gris)">${r.email||""}</span></td>
       <td>${statusBadge(r.statut)}</td>
       <td>${contratBadge(r)}</td>
+      <td>${escHtml(origineLabel(r))}</td>
       <td style="white-space:nowrap;">${fmtModif(lastModif(r))}</td>
       <td class="resa-msg" style="font-size:0.8rem;color:var(--gris)"><div title="${escHtml(r.message||r.notes||"")}">${r.message||r.notes||""}</div></td>
       <td class="resa-actions">
