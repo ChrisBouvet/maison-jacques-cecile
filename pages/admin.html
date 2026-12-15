@@ -1092,7 +1092,7 @@ window.editResa = id => {
   document.getElementById("adminEditId").value = id;
   document.getElementById("adminSubmitBtn").textContent = "💾 Enregistrer les modifications";
   document.getElementById("adminCancelEditBtn").style.display = "";
-  document.querySelector(".admin-form-wrap")?.scrollIntoView({behavior:"smooth",block:"start"});
+  document.getElementById("adminResaForm")?.closest(".admin-form-wrap")?.scrollIntoView({behavior:"smooth",block:"start"});
 };
 
 function resetAdminForm() {
