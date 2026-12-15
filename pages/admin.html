@@ -759,10 +759,18 @@ function fmtModif(iso) {
   if (isNaN(d)) return "—";
   return d.toLocaleDateString("fr-FR") + `<br><span style="font-size:0.78rem;color:var(--gris)">${d.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})}</span>`;
 }
-function contratLabel(r) {
-  if (r.statut !== "confirmee" || (r.apt !== "rdc" && r.apt !== "2eme")) return "";
+// État du contrat d'une réservation (clé de CONTRAT_STATUTS), ou null si sans objet :
+// pas de contrat pour la famille ni pour les réservations non confirmées, et pas de
+// « À faire » une fois le séjour terminé (un contrat déjà envoyé garde son état).
+function contratStatut(r) {
+  if (r.statut !== "confirmee" || (r.apt !== "rdc" && r.apt !== "2eme")) return null;
   const c = activeContrat(r.id);
-  return (CONTRAT_STATUTS[c ? c.statut : "afaire"] || CONTRAT_STATUTS.afaire).label;
+  if (c) return CONTRAT_STATUTS[c.statut] ? c.statut : "afaire";
+  return r.end && r.end < todayStr() ? null : "afaire";
+}
+function contratLabel(r) {
+  const k = contratStatut(r);
+  return k ? CONTRAT_STATUTS[k].label : "";
 }
 const STATUT_LABELS = { en_attente: "En attente", confirmee: "Confirmée", refusee: "Refusée", famille: "Famille" };
 
@@ -1411,9 +1419,9 @@ const CONTRAT_STATUTS = {
   signe:  { label: "Signé",   bg: "#EAF3DE", color: "#3B6D11", border: "#639922" },
 };
 function contratBadge(r) {
-  if (r.statut !== "confirmee" || (r.apt !== "rdc" && r.apt !== "2eme")) return "";
-  const c = activeContrat(r.id);
-  const s = CONTRAT_STATUTS[c ? c.statut : "afaire"] || CONTRAT_STATUTS.afaire;
+  const k = contratStatut(r);
+  if (!k) return "";
+  const s = CONTRAT_STATUTS[k];
   return `<span class="ct-badge" style="background:${s.bg};color:${s.color};border-color:${s.border}">${s.label}</span>`;
 }
 
