@@ -270,11 +270,11 @@
         <table class="planning-table" id="reservationTable">
           <thead>
             <tr>
-              <th class="sortable" data-sort="apt">Appartement</th><th class="sortable" data-sort="start">Arrivée</th><th class="sortable" data-sort="end">Départ</th><th class="sortable" data-sort="nom">Locataire</th><th class="sortable" data-sort="statut">Statut</th><th class="sortable" data-sort="contrat">Contrat</th><th class="sortable" data-sort="origine">Origine</th><th class="sortable" data-sort="modif">Dernière modif.</th><th>Message</th><th>Actions</th>
+              <th class="sortable" data-sort="apt">Appartement</th><th class="sortable" data-sort="start">Arrivée</th><th class="sortable" data-sort="end">Départ</th><th class="sortable" data-sort="nom">Locataire</th><th class="sortable" data-sort="statut">Statut</th><th class="sortable" data-sort="type">Type</th><th class="sortable" data-sort="contrat">Contrat</th><th class="sortable" data-sort="origine">Origine</th><th class="sortable" data-sort="modif">Dernière modif.</th><th>Message</th><th>Actions</th>
             </tr>
           </thead>
           <tbody id="reservationTableBody">
-            <tr><td colspan="10" style="text-align:center;color:var(--gris);font-style:italic;padding:1.5rem;">Chargement…</td></tr>
+            <tr><td colspan="11" style="text-align:center;color:var(--gris);font-style:italic;padding:1.5rem;">Chargement…</td></tr>
           </tbody>
         </table>
       </div>
@@ -797,6 +797,7 @@ const SORT_VALUE = {
   end:     r => r.end || "",
   nom:     r => r.nom || r.tenant || "",
   statut:  r => STATUT_LABELS[r.statut] || r.statut || "",
+  type:    r => r.type === "famille" ? "Famille" : "",
   contrat: r => contratLabel(r),
   origine: r => origineLabel(r),
   modif:   r => lastModif(r)
@@ -834,7 +835,7 @@ function renderTable(resas) {
   const q = normalize(_search.trim());
   const sorted = applySort(window._reservationsCache.filter(r => matchesSearch(r, q)));
   if (sorted.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="10" style="text-align:center;color:var(--gris);font-style:italic;padding:1.5rem;">${q ? "Aucune réservation ne correspond à la recherche." : "Aucune réservation."}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="11" style="text-align:center;color:var(--gris);font-style:italic;padding:1.5rem;">${q ? "Aucune réservation ne correspond à la recherche." : "Aucune réservation."}</td></tr>`;
     renderPagination(0);
     return;
   }
@@ -847,7 +848,8 @@ function renderTable(resas) {
       <td>${APT_LABELS[r.apt]||r.apt||"—"}</td>
       <td>${fmt(r.start)}</td><td>${fmt(r.end)}</td>
       <td>${r.nom||r.tenant||"—"}<br><span style="font-size:0.78rem;color:var(--gris)">${r.email||""}</span></td>
-      <td><div style="display:flex;gap:4px;flex-wrap:wrap;">${statusBadge(r.statut)}${r.type==="famille"?FAMILLE_TAG:""}</div></td>
+      <td>${statusBadge(r.statut)}</td>
+      <td>${r.type==="famille"?FAMILLE_TAG:""}</td>
       <td>${contratBadge(r)}</td>
       <td>${escHtml(origineLabel(r))}</td>
       <td style="white-space:nowrap;">${fmtModif(lastModif(r))}</td>
