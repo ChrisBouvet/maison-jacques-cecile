@@ -26,6 +26,18 @@
     gtag('config', 'G-2272FHHMMW');
   </script>
   <style>
+    /* ── Tableau récapitulatif des réservations : recherche, tri, lignes par page ── */
+    .resa-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 0.25rem; }
+    .resa-toolbar h4 { margin: 0; }
+    .resa-search { width: 260px; max-width: 100%; padding: 0.45rem 0.75rem; border: 1px solid var(--or-clair); border-radius: var(--radius); font-family: 'Jost', sans-serif; font-size: 0.88rem; }
+    .resa-footer { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin-top: 1rem; }
+    .resa-footer .pagination { margin-top: 0; justify-content: flex-start; }
+    .resa-pagesize { margin-left: auto; font-size: 0.8rem; color: var(--gris); display: flex; align-items: center; gap: 0.4rem; }
+    .resa-pagesize select { padding: 0.25rem 0.4rem; border: 1px solid var(--or-clair); border-radius: var(--radius); font-family: 'Jost', sans-serif; }
+    .planning-table th.sortable { cursor: pointer; user-select: none; white-space: nowrap; }
+    .planning-table th.sortable::after { content: " ↕"; opacity: 0.4; }
+    .planning-table th.sortable.asc::after  { content: " ▲"; opacity: 1; }
+    .planning-table th.sortable.desc::after { content: " ▼"; opacity: 1; }
     /* ── PAGE ADMIN ── */
     body { background: var(--neige); min-height: 100vh; }
 
@@ -244,20 +256,30 @@
       <p style="color:var(--gris);margin-bottom:1.5rem;">Validez, modifiez, refusez ou ajoutez des réservations pour les trois appartements.</p>
 
       <!-- Tableau récap -->
-      <h4 style="margin-bottom:0.75rem;">Récapitulatif des réservations</h4>
+      <div class="resa-toolbar">
+        <h4>Récapitulatif des réservations</h4>
+        <input type="search" id="resaSearch" class="resa-search" placeholder="🔍 Rechercher…" aria-label="Rechercher dans les réservations">
+      </div>
       <div style="overflow-x:auto;">
         <table class="planning-table" id="reservationTable">
           <thead>
             <tr>
-              <th>Appartement</th><th>Arrivée</th><th>Départ</th><th>Locataire</th><th>Statut</th><th>Contrat</th><th>Message</th><th>Actions</th>
+              <th class="sortable" data-sort="apt">Appartement</th><th class="sortable" data-sort="start">Arrivée</th><th class="sortable" data-sort="end">Départ</th><th class="sortable" data-sort="nom">Locataire</th><th class="sortable" data-sort="statut">Statut</th><th class="sortable" data-sort="contrat">Contrat</th><th class="sortable" data-sort="modif">Dernière modif.</th><th>Message</th><th>Actions</th>
             </tr>
           </thead>
           <tbody id="reservationTableBody">
-            <tr><td colspan="8" style="text-align:center;color:var(--gris);font-style:italic;padding:1.5rem;">Chargement…</td></tr>
+            <tr><td colspan="9" style="text-align:center;color:var(--gris);font-style:italic;padding:1.5rem;">Chargement…</td></tr>
           </tbody>
         </table>
       </div>
-      <div class="pagination" id="reservationPagination"></div>
+      <div class="resa-footer">
+        <div class="pagination" id="reservationPagination"></div>
+        <label class="resa-pagesize">Lignes par page
+          <select id="resaPageSize">
+            <option value="5" selected>5</option><option value="10">10</option><option value="20">20</option><option value="50">50</option>
+          </select>
+        </label>
+      </div>
 
       <!-- Préparation du contrat (ouvert par le bouton 📝 d'une réservation confirmée rdc/2eme) -->
       <div class="admin-form-wrap mt-3" id="contratWrap" style="display:none;">
@@ -688,8 +710,10 @@ function startAdmin() {
 // ══════════════════════════════════════════════════
 //  TABLE DES RÉSERVATIONS
 // ══════════════════════════════════════════════════
-const PAGE_SIZE = 5;
+let _pageSize = 5;
 let _currentPage = 1;
+let _sort = null;          // { key, dir: 1 | -1 } ; null = ordre par défaut (statut puis arrivée)
+let _search = "";
 const APT_LABELS = { famille: "1er étage – Famille", rdc: "RDC", "2eme": "2e étage" };
 
 function statusBadge(statut) {
@@ -716,19 +740,77 @@ function sortReservations(resas) {
   });
 }
 
+// Date du jour au format YYYY-MM-DD (heure locale), comparable aux dates des réservations
+function todayStr() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+}
+// Dernière modification : updatedAt (posé par updateReservation), sinon createdAt
+const lastModif = r => r.updatedAt || r.createdAt || "";
+function fmtModif(iso) {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (isNaN(d)) return "—";
+  return d.toLocaleDateString("fr-FR") + `<br><span style="font-size:0.78rem;color:var(--gris)">${d.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})}</span>`;
+}
+function contratLabel(r) {
+  if (r.statut !== "confirmee" || (r.apt !== "rdc" && r.apt !== "2eme")) return "";
+  const c = activeContrat(r.id);
+  return (CONTRAT_STATUTS[c ? c.statut : "afaire"] || CONTRAT_STATUTS.afaire).label;
+}
+const STATUT_LABELS = { en_attente: "En attente", confirmee: "Confirmée", refusee: "Refusée", famille: "Famille" };
+
+// Valeur de tri d'une colonne (texte comparé alphabétiquement, dates YYYY-MM-DD / ISO chronologiquement)
+const SORT_VALUE = {
+  apt:     r => APT_LABELS[r.apt] || r.apt || "",
+  start:   r => r.start || "",
+  end:     r => r.end || "",
+  nom:     r => r.nom || r.tenant || "",
+  statut:  r => STATUT_LABELS[r.statut] || r.statut || "",
+  contrat: r => contratLabel(r),
+  modif:   r => lastModif(r)
+};
+const collator = new Intl.Collator("fr", { sensitivity: "base", numeric: true });
+function applySort(resas) {
+  if (!_sort) return sortReservations(resas);
+  const val = SORT_VALUE[_sort.key];
+  return [...resas].sort((a, b) => {
+    const va = val(a), vb = val(b);
+    if (!va !== !vb) return va ? -1 : 1;            // valeurs vides toujours en fin de liste
+    return collator.compare(va, vb) * _sort.dir || (a.start || "").localeCompare(b.start || "");
+  });
+}
+
+// Recherche dans tous les champs de la réservation, plus les libellés et dates affichés
+const normalize = v => String(v ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+function matchesSearch(r, q) {
+  if (!q) return true;
+  const values = Object.entries(r)
+    .filter(([k, v]) => k !== "id" && v != null && typeof v !== "object").map(([, v]) => v);
+  values.push(APT_LABELS[r.apt], STATUT_LABELS[r.statut], contratLabel(r),
+              fmt(r.start), fmt(r.end), lastModif(r) ? new Date(lastModif(r)).toLocaleDateString("fr-FR") : "");
+  return values.some(v => normalize(v).includes(q));
+}
+
 function renderTable(resas) {
   const tbody = document.getElementById("reservationTableBody");
   if (!tbody) return;
-  const sorted = sortReservations(resas || []);
-  window._reservationsCache = sorted;
+  window._reservationsCache = sortReservations(resas || []);
+  document.querySelectorAll("#reservationTable th.sortable").forEach(th => {
+    th.classList.toggle("asc",  _sort?.key === th.dataset.sort && _sort.dir === 1);
+    th.classList.toggle("desc", _sort?.key === th.dataset.sort && _sort.dir === -1);
+  });
+  const q = normalize(_search.trim());
+  const sorted = applySort(window._reservationsCache.filter(r => matchesSearch(r, q)));
   if (sorted.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--gris);font-style:italic;padding:1.5rem;">Aucune réservation.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;color:var(--gris);font-style:italic;padding:1.5rem;">${q ? "Aucune réservation ne correspond à la recherche." : "Aucune réservation."}</td></tr>`;
     renderPagination(0);
     return;
   }
-  const totalPages = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE));
+  const totalPages = Math.max(1, Math.ceil(sorted.length / _pageSize));
   if (_currentPage > totalPages) _currentPage = totalPages;
-  const page = sorted.slice((_currentPage-1)*PAGE_SIZE, _currentPage*PAGE_SIZE);
+  const page = sorted.slice((_currentPage-1)*_pageSize, _currentPage*_pageSize);
+  const today = todayStr();
   tbody.innerHTML = page.map(r => `
     <tr data-id="${r.id}">
       <td>${APT_LABELS[r.apt]||r.apt||"—"}</td>
@@ -736,13 +818,14 @@ function renderTable(resas) {
       <td>${r.nom||r.tenant||"—"}<br><span style="font-size:0.78rem;color:var(--gris)">${r.email||""}</span></td>
       <td>${statusBadge(r.statut)}</td>
       <td>${contratBadge(r)}</td>
+      <td style="white-space:nowrap;">${fmtModif(lastModif(r))}</td>
       <td style="font-size:0.8rem;color:var(--gris)">${r.message||r.notes||""}</td>
       <td>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           ${r.statut==="en_attente"?`
             <button onclick="validateResa('${r.id}')" class="btn-action btn-confirm" title="Valider">✓</button>
             <button onclick="refuseResa('${r.id}')" class="btn-action btn-refuse" title="Refuser">✗</button>`:""}
-          ${r.statut==="confirmee"&&(r.apt==="rdc"||r.apt==="2eme")?`<button onclick="prepareContrat('${r.id}')" class="btn-action btn-edit" title="Préparer le contrat">📝</button>`:""}
+          ${r.statut==="confirmee"&&(r.apt==="rdc"||r.apt==="2eme")&&!(r.end&&r.end<today)?`<button onclick="prepareContrat('${r.id}')" class="btn-action btn-edit" title="Préparer le contrat">📝</button>`:""}
           ${r.phone?`<button onclick="whatsappResa('${r.id}')" class="btn-action btn-whatsapp" title="Écrire sur WhatsApp">💬</button>`:""}
           <button onclick="editResa('${r.id}')" class="btn-action btn-edit" title="Modifier">✎</button>
           <button onclick="deleteResa('${r.id}')" class="btn-action btn-delete" title="Supprimer">🗑</button>
@@ -756,9 +839,9 @@ function renderPagination(total) {
   const container = document.getElementById("reservationPagination");
   if (!container) return;
   if (total === 0) { container.innerHTML = ""; return; }
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  const startN = (_currentPage-1)*PAGE_SIZE+1;
-  const endN   = Math.min(_currentPage*PAGE_SIZE, total);
+  const totalPages = Math.max(1, Math.ceil(total / _pageSize));
+  const startN = (_currentPage-1)*_pageSize+1;
+  const endN   = Math.min(_currentPage*_pageSize, total);
   let html = `<span class="pagination-info">${startN}–${endN} / ${total}</span>`;
   if (totalPages > 1) {
     html += `<button class="page-btn" data-page="${_currentPage-1}" ${_currentPage===1?"disabled":""}>←</button>`;
@@ -773,6 +856,26 @@ document.addEventListener("click", e => {
   if (!btn || btn.disabled) return;
   const page = parseInt(btn.dataset.page, 10);
   if (!isNaN(page)) { _currentPage = page; renderTable(window._reservationsCache||[]); }
+});
+
+// Tri par clic sur l'en-tête : croissant, puis décroissant, puis retour à l'ordre par défaut
+document.querySelectorAll("#reservationTable th.sortable").forEach(th => th.addEventListener("click", () => {
+  const key = th.dataset.sort;
+  if (_sort?.key !== key)  _sort = { key, dir: 1 };
+  else if (_sort.dir === 1) _sort = { key, dir: -1 };
+  else                      _sort = null;
+  _currentPage = 1;
+  renderTable(window._reservationsCache || []);
+}));
+document.getElementById("resaSearch")?.addEventListener("input", e => {
+  _search = e.target.value;
+  _currentPage = 1;
+  renderTable(window._reservationsCache || []);
+});
+document.getElementById("resaPageSize")?.addEventListener("change", e => {
+  _pageSize = parseInt(e.target.value, 10) || 5;
+  _currentPage = 1;
+  renderTable(window._reservationsCache || []);
 });
 
 // ── EMAIL DE CONFIRMATION ──
