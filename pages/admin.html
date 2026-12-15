@@ -903,7 +903,7 @@ function renderTable(resas) {
     <tr data-id="${r.id}">
       <td>${APT_LABELS[r.apt]||r.apt||"—"}</td>
       <td>${fmt(r.start)}</td><td>${fmt(r.end)}</td>
-      <td>${r.nom||r.tenant||"—"}<br><span style="font-size:0.78rem;color:var(--gris)">${r.email||""}</span></td>
+      <td>${r.nom||r.tenant||"—"}</td>
       <td>${statusBadge(r.statut)}</td>
       <td>${r.type==="famille"?FAMILLE_TAG:""}</td>
       <td>${contratBadge(r)}</td>
