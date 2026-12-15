@@ -435,6 +435,7 @@
               <select name="type" id="adminTypeSelect">
                 <option value="locataire">Locataire</option>
                 <option value="famille">Famille</option>
+                <option value="amis">Amis</option>
               </select>
             </div>
             <div class="form-group" id="adminOrigineGroup">
@@ -845,7 +846,7 @@ function renderFinances() {
       <td>${APT_LABELS[r.apt]||r.apt||"—"}</td>
       <td>${fmt(r.start)}</td><td>${fmt(r.end)}</td>
       <td>${escHtml(r.nom||r.tenant||"—")}</td>
-      <td>${r.type==="famille"?FAMILLE_TAG:""}</td>
+      <td>${typeTag(r)}</td>
       <td>${escHtml(origineLabel(r))}</td>`;
     const cls = r.statut === "refusee" ? "fin-refusee" : "";
     if (r.id === _finEditId) {
@@ -953,7 +954,17 @@ function statusBadge(statut) {
   return `<span style="padding:2px 8px;border-radius:20px;font-size:0.72rem;font-weight:500;background:${s.bg};color:${s.color};border:1px solid ${s.border}">${s.label}</span>`;
 }
 // Séjour de la famille (type « famille ») : étiquette affichée à côté du statut
-const FAMILLE_TAG = `<span style="padding:2px 8px;border-radius:20px;font-size:0.72rem;font-weight:500;background:#E6F1FB;color:#185FA5;border:1px solid #378ADD">Famille</span>`;
+// Badge du type d'occupant ; rien pour un locataire (cas courant)
+const TYPE_TAG_STYLES = {
+  famille: { label: "Famille", bg: "#E6F1FB", color: "#185FA5", border: "#378ADD" },
+  amis:    { label: "Amis",    bg: "#FBEFF6", color: "#993366", border: "#D46A9F" }
+};
+const typeTag = r => {
+  const t = TYPE_TAG_STYLES[r.type];
+  return t ? `<span style="padding:2px 8px;border-radius:20px;font-size:0.72rem;font-weight:500;background:${t.bg};color:${t.color};border:1px solid ${t.border}">${t.label}</span>` : "";
+};
+// Locataire = location payante (contrat, origine, email de confirmation, statistiques)
+const isLocataire = r => (r.type || "locataire") === "locataire";
 
 function fmt(d) { if (!d) return "—"; const [y,m,j]=d.split("-"); return `${j}/${m}/${y}`; }
 
@@ -987,7 +998,7 @@ function fmtModif(iso) {
 // garde son état). « Fait hors site » : case cochée dans l'édition de la réservation
 // pour un contrat signé autrement (papier, PDF…).
 // Réservation pour laquelle un contrat est à gérer depuis le site
-const contratAGerer = r => r.statut === "confirmee" && r.type !== "famille" && r.origine !== "abritel"
+const contratAGerer = r => r.statut === "confirmee" && isLocataire(r) && r.origine !== "abritel"
                         && (r.apt === "rdc" || r.apt === "2eme");
 function contratStatut(r) {
   if (!contratAGerer(r)) return null;
@@ -1012,7 +1023,7 @@ const SORT_VALUE = {
   end:     r => r.end || "",
   nom:     r => r.nom || r.tenant || "",
   statut:  r => STATUT_LABELS[r.statut] || r.statut || "",
-  type:    r => r.type === "famille" ? "Famille" : "",
+  type:    r => TYPE_TAG_STYLES[r.type]?.label || "",
   contrat: r => contratLabel(r),
   origine: r => origineLabel(r),
   modif:   r => lastModif(r)
@@ -1064,7 +1075,7 @@ function renderTable(resas) {
       <td>${fmt(r.start)}</td><td>${fmt(r.end)}</td>
       <td>${r.nom||r.tenant||"—"}</td>
       <td>${statusBadge(r.statut)}</td>
-      <td>${r.type==="famille"?FAMILLE_TAG:""}</td>
+      <td>${typeTag(r)}</td>
       <td>${contratBadge(r)}</td>
       <td>${escHtml(origineLabel(r))}</td>
       <td style="white-space:nowrap;">${fmtModif(lastModif(r))}</td>
@@ -1226,7 +1237,7 @@ window.validateResa = async id => {
   const r = (window._reservationsCache||[]).find(x=>x.id===id);
   const statut = "confirmee";   // la famille se distingue par type = "famille", pas par le statut
   // Email au locataire uniquement pour les appartements loués (hors séjours de la famille), si une adresse est renseignée
-  const notify = EMAILJS_CONFIRM_TEMPLATE_ID && r && r.type!=="famille" && (r.apt==="rdc"||r.apt==="2eme") && r.email;
+  const notify = EMAILJS_CONFIRM_TEMPLATE_ID && r && isLocataire(r) && (r.apt==="rdc"||r.apt==="2eme") && r.email;
   if (notify && !confirm(`Confirmer la réservation et envoyer l'email de confirmation à ${r.email} ?`)) return;
   try { await updateReservation(id,{statut}); }
   catch { showToast("Erreur.","error"); return; }
@@ -1450,7 +1461,7 @@ async function renderStats() {
   // KPIs
   document.getElementById("statTotal").textContent      = resas.length;
   document.getElementById("statEnAttente").textContent  = resas.filter(r=>r.statut==="en_attente").length;
-  document.getElementById("statConfirmees").textContent = resas.filter(r=>r.statut==="confirmee"&&r.type!=="famille").length;
+  document.getElementById("statConfirmees").textContent = resas.filter(r=>r.statut==="confirmee"&&isLocataire(r)).length;
 
   function nights(r) {
     if (!r.start||!r.end) return 0;
