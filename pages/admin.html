@@ -34,7 +34,13 @@
     .resa-footer .pagination { margin-top: 0; justify-content: flex-start; }
     .resa-pagesize { margin-left: auto; font-size: 0.8rem; color: var(--gris); display: flex; align-items: center; gap: 0.4rem; }
     .resa-pagesize select { padding: 0.25rem 0.4rem; border: 1px solid var(--or-clair); border-radius: var(--radius); font-family: 'Jost', sans-serif; }
-    .planning-table th.sortable { cursor: pointer; user-select: none; white-space: nowrap; }
+    .planning-table th.sortable { cursor: pointer; user-select: none; }
+    /* Tableau compact pour que les 9 colonnes tiennent dans la largeur */
+    #reservationTable th { padding: 0.6rem 0.55rem; letter-spacing: 0.03em; font-size: 0.72rem; }
+    #reservationTable td { padding: 0.6rem 0.55rem; }
+    #reservationTable td.resa-msg { max-width: 200px; }
+    #reservationTable td.resa-msg div { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+    #reservationTable td.resa-actions { min-width: 110px; }
     .planning-table th.sortable::after { content: " ↕"; opacity: 0.4; }
     .planning-table th.sortable.asc::after  { content: " ▲"; opacity: 1; }
     .planning-table th.sortable.desc::after { content: " ▼"; opacity: 1; }
@@ -128,7 +134,7 @@
     .admin-tab-btn:hover { color: var(--brun); }
     .admin-tab-btn.active { color: var(--brun); border-bottom-color: var(--or); }
 
-    .admin-content { padding: 2rem; max-width: 1100px; margin: 0 auto; }
+    .admin-content { padding: 2rem; max-width: 1300px; margin: 0 auto; }
     .admin-panel   { display: none; }
     .admin-panel.active { display: block; }
 
@@ -819,8 +825,8 @@ function renderTable(resas) {
       <td>${statusBadge(r.statut)}</td>
       <td>${contratBadge(r)}</td>
       <td style="white-space:nowrap;">${fmtModif(lastModif(r))}</td>
-      <td style="font-size:0.8rem;color:var(--gris)">${r.message||r.notes||""}</td>
-      <td>
+      <td class="resa-msg" style="font-size:0.8rem;color:var(--gris)"><div title="${escHtml(r.message||r.notes||"")}">${r.message||r.notes||""}</div></td>
+      <td class="resa-actions">
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           ${r.statut==="en_attente"?`
             <button onclick="validateResa('${r.id}')" class="btn-action btn-confirm" title="Valider">✓</button>
