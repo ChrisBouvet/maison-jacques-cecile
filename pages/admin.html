@@ -137,6 +137,17 @@
     .admin-content { padding: 2rem; max-width: 1300px; margin: 0 auto; }
     .admin-panel   { display: none; }
     .admin-panel.active { display: block; }
+    .resa-subtabs { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1.75rem; }
+    .resa-subtab-btn {
+      padding: 0.45rem 1rem; border: 1px solid var(--or-clair); border-radius: 20px;
+      background: var(--blanc); font-family: 'Jost', sans-serif; font-size: 0.85rem;
+      color: var(--gris); cursor: pointer; transition: color 0.2s, background 0.2s, border-color 0.2s;
+    }
+    .resa-subtab-btn:hover { color: var(--brun); border-color: var(--or); }
+    .resa-subtab-btn.active { background: var(--or); border-color: var(--or); color: #fff; }
+    .resa-subpanel { display: none; }
+    .resa-subpanel.active { display: block; }
+    .resa-subpanel > .admin-form-wrap:first-child { margin-top: 0; }
 
     /* STATS */
     .stats-grid {
@@ -261,6 +272,17 @@
       <h3 style="margin-bottom:0.5rem;">Gestion des réservations</h3>
       <p style="color:var(--gris);margin-bottom:1.5rem;">Validez, modifiez, refusez ou ajoutez des réservations pour les trois appartements.</p>
 
+      <div class="resa-subtabs" role="tablist">
+        <button type="button" class="resa-subtab-btn active" data-sub="liste">📋 Liste des réservations</button>
+        <button type="button" class="resa-subtab-btn" data-sub="nouvelle">➕ Nouvelle réservation</button>
+        <button type="button" class="resa-subtab-btn" data-sub="fermees">🚫 Périodes non ouvertes</button>
+        <button type="button" class="resa-subtab-btn" data-sub="motdepasse">🔑 Mot de passe Famille</button>
+        <button type="button" class="resa-subtab-btn" data-sub="banque">✍ Coordonnées bancaires</button>
+      </div>
+
+      <!-- ── Sous-onglet : liste des réservations ── -->
+      <div class="resa-subpanel active" id="sub-liste">
+
       <!-- Tableau récap -->
       <div class="resa-toolbar">
         <h4>Récapitulatif des réservations</h4>
@@ -285,6 +307,10 @@
             <option value="5" selected>5</option><option value="10">10</option><option value="20">20</option><option value="50">50</option>
           </select>
         </label>
+      </div>
+
+      <div class="admin-export mt-2">
+        <button onclick="exportReservations()" class="btn btn--outline">Exporter les réservations (CSV)</button>
       </div>
 
       <!-- Préparation du contrat (ouvert par le bouton 📝 d'une réservation confirmée rdc/2eme) -->
@@ -363,8 +389,14 @@
         <div class="ct-preview" id="contratPreview"></div>
       </div>
 
-      <!-- Formulaire ajout / modif -->
-      <div class="admin-form-wrap mt-3">
+      <!-- Le formulaire ci-dessous vient ici pendant la modification d'une réservation -->
+      <div id="editFormSlot"></div>
+      </div><!-- /sub-liste -->
+
+      <!-- ── Sous-onglet : nouvelle réservation ── -->
+      <div class="resa-subpanel" id="sub-nouvelle">
+      <!-- Formulaire ajout / modif (déplacé dans la liste pendant une modification, voir placeAdminForm) -->
+      <div class="admin-form-wrap mt-3" id="adminFormWrap">
         <h4 id="adminFormTitle">Ajouter une réservation</h4>
         <div class="info-box" id="editRequestInfo" style="display:none;"></div>
         <form class="admin-resa-form" id="adminResaForm">
@@ -468,7 +500,10 @@
         </form>
       </div>
 
-      <!-- Périodes fermées -->
+      </div><!-- /sub-nouvelle -->
+
+      <!-- ── Sous-onglet : périodes non ouvertes ── -->
+      <div class="resa-subpanel" id="sub-fermees">
       <div class="admin-form-wrap mt-3" id="fermeSection">
         <h4 style="color:#c0392b;">🚫 Périodes non ouvertes à la réservation</h4>
         <p style="font-size:0.88rem;color:var(--gris);">Ces périodes bloquent les demandes depuis les pages publiques. Elles apparaissent en rouge dans les calendriers.</p>
@@ -503,11 +538,10 @@
         </button>
       </div>
 
-      <div class="admin-export mt-2">
-        <button onclick="exportReservations()" class="btn btn--outline">Exporter les réservations (CSV)</button>
-      </div>
+      </div><!-- /sub-fermees -->
 
-      <!-- GESTION MOT DE PASSE FAMILLE -->
+      <!-- ── Sous-onglet : mot de passe de l'espace famille ── -->
+      <div class="resa-subpanel" id="sub-motdepasse">
       <div class="admin-form-wrap mt-3">
         <h4>🔑 Mot de passe de l'espace famille</h4>
         <p style="font-size:0.88rem;color:var(--gris);margin-bottom:1rem;">Le mot de passe est stocké sous forme hashée dans Firebase — jamais en clair dans le code.</p>
@@ -525,7 +559,10 @@
         <p id="passwordStatus" style="margin-top:0.75rem;font-size:0.85rem;display:none;"></p>
       </div>
 
-      <!-- COORDONNÉES BANCAIRES ET SIGNATURE (CONTRATS) -->
+      </div><!-- /sub-motdepasse -->
+
+      <!-- ── Sous-onglet : coordonnées bancaires et signature (contrats) ── -->
+      <div class="resa-subpanel" id="sub-banque">
       <div class="admin-form-wrap mt-3">
         <h4>✍ Coordonnées bancaires et signature pour les contrats</h4>
         <p style="font-size:0.88rem;color:var(--gris);margin-bottom:1rem;">Stockées dans Firebase, lisibles uniquement depuis cette page admin. Elles sont recopiées dans chaque contrat au moment de l'envoi : les modifier ici ne change pas les contrats déjà envoyés.</p>
@@ -555,6 +592,7 @@
         <button type="button" id="saveOwnerBtn" class="btn btn--or">💾 Enregistrer</button>
         <p id="ownerStatus" style="margin-top:0.75rem;font-size:0.85rem;display:none;"></p>
       </div>
+      </div><!-- /sub-banque -->
     </div><!-- /panel-reservations -->
 
 
@@ -685,6 +723,29 @@ document.querySelectorAll(".admin-tab-btn").forEach(btn => {
     if (btn.dataset.panel === "stats") renderStats();
   });
 });
+
+// ── SOUS-ONGLETS DE LA GESTION DES RÉSERVATIONS ──
+let _resaSub = "liste";
+function showResaSub(sub) {
+  if (sub === "nouvelle" && window._editingId) resetAdminForm();   // quitter la modification en cours
+  _resaSub = sub;
+  document.querySelectorAll(".resa-subtab-btn").forEach(b => b.classList.toggle("active", b.dataset.sub === sub));
+  document.querySelectorAll(".resa-subpanel").forEach(p => p.classList.toggle("active", p.id === "sub-" + sub));
+  placeAdminForm();
+}
+// Un seul formulaire sert à l'ajout et à la modification : dans la liste il n'apparaît
+// que pendant une modification, dans « Nouvelle réservation » il est toujours visible.
+function placeAdminForm() {
+  const wrap = document.getElementById("adminFormWrap");
+  if (!wrap) return;
+  const inList = _resaSub === "liste";
+  const target = inList ? document.getElementById("editFormSlot") : document.getElementById("sub-nouvelle");
+  if (wrap.parentElement !== target) target.appendChild(wrap);
+  wrap.style.display = inList && !window._editingId ? "none" : "";
+}
+document.querySelectorAll(".resa-subtab-btn").forEach(btn =>
+  btn.addEventListener("click", () => showResaSub(btn.dataset.sub)));
+placeAdminForm();
 
 // ── TOAST ──
 function showToast(msg, type = "") {
@@ -1095,7 +1156,9 @@ window.editResa = id => {
   document.getElementById("adminEditId").value = id;
   document.getElementById("adminSubmitBtn").textContent = "💾 Enregistrer les modifications";
   document.getElementById("adminCancelEditBtn").style.display = "";
-  document.getElementById("adminResaForm")?.closest(".admin-form-wrap")?.scrollIntoView({behavior:"smooth",block:"start"});
+  document.getElementById("adminFormTitle").textContent = "Modifier la réservation";
+  if (_resaSub !== "liste") showResaSub("liste"); else placeAdminForm();
+  document.getElementById("adminFormWrap").scrollIntoView({behavior:"smooth",block:"start"});
 };
 
 function resetAdminForm() {
@@ -1109,7 +1172,9 @@ function resetAdminForm() {
   if (box) { box.style.display="none"; box.innerHTML=""; }
   document.getElementById("adminSubmitBtn").textContent = "✓ Ajouter la réservation";
   document.getElementById("adminCancelEditBtn").style.display = "none";
+  document.getElementById("adminFormTitle").textContent = "Ajouter une réservation";
   syncTypeFromApt(form);
+  placeAdminForm();
 }
 
 function syncOrigineField(form) {
