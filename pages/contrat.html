@@ -53,17 +53,21 @@
     .ctp-form h2 { font-size: 1.3rem; margin-bottom: 1rem; color: var(--brun); }
     .ctp-check { display: flex; gap: 0.6rem; align-items: flex-start; margin-bottom: 1.25rem; font-size: 0.95rem; }
     .ctp-check input { margin-top: 0.25rem; width: 18px; height: 18px; flex-shrink: 0; }
-    .sig-pad {
-      display: block;
-      width: 100%;
-      max-width: 480px;
-      height: 170px;
-      background: #fff;
-      border: 1px dashed var(--or);
+    .ctp-code {
+      background: var(--blanc);
+      border: 1px solid var(--or-clair);
       border-radius: var(--radius);
-      touch-action: none;
-      cursor: crosshair;
+      padding: 1.25rem;
+      margin-top: 1.25rem;
     }
+    .ctp-code input {
+      max-width: 12rem;
+      font-size: 1.4rem;
+      letter-spacing: 0.3em;
+      text-align: center;
+    }
+    .ctp-link { background: none; border: none; padding: 0; color: var(--brun); text-decoration: underline; cursor: pointer; font: inherit; font-size: 0.9rem; }
+    .ctp-link:disabled { color: var(--gris); cursor: default; text-decoration: none; }
     .ctp-actions { display: flex; gap: 0.75rem; flex-wrap: wrap; margin-top: 0.75rem; }
     .ctp-error { color: #A32D2D; font-size: 0.9rem; margin-top: 0.75rem; }
     @media print {
@@ -109,14 +113,21 @@
       <label for="ctpName" data-t="name"></label>
       <input type="text" id="ctpName" name="tenantName" maxlength="200" autocomplete="name" required>
     </div>
-    <div class="form-group">
-      <label data-t="sign"></label>
-      <canvas id="ctpPad" class="sig-pad"></canvas>
-      <div class="ctp-actions">
-        <button type="button" id="ctpClear" class="btn btn--outline" data-t="clear"></button>
-      </div>
+    <!-- Étape 1 : envoi d'un code à usage unique à l'email du contrat -->
+    <p data-t="codeIntro"></p>
+    <div class="ctp-actions">
+      <button type="button" id="ctpSendCode" class="btn btn--or" data-t="sendCode"></button>
     </div>
-    <button type="submit" id="ctpSubmit" class="btn btn--or" data-t="submit"></button>
+    <!-- Étape 2 : saisie du code reçu, puis signature -->
+    <div id="ctpCodeStep" class="ctp-code" style="display:none;">
+      <p id="ctpCodeSent"></p>
+      <div class="form-group">
+        <label for="ctpCode" data-t="codeLabel"></label>
+        <input type="text" id="ctpCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}">
+      </div>
+      <button type="submit" id="ctpSubmit" class="btn btn--or" data-t="submit"></button>
+      <p style="margin-top:0.75rem;"><button type="button" id="ctpResend" class="ctp-link" data-t="resend"></button></p>
+    </div>
     <p id="ctpError" class="ctp-error" style="display:none;"></p>
   </form>
 </main>

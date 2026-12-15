@@ -208,10 +208,10 @@ export async function markContratOpened(token) {
 }
 
 // Signature : envoye/ouvert → signe, horodatée par le serveur
-export async function signContrat(token, { adresse1, adresse2, tenantName, tenantSignatureImg, hash, userAgent }) {
+export async function signContrat(token, { adresse1, adresse2, tenantName, codeEmail, hash, userAgent }) {
   await updateDoc(doc(db, COL_CONTRATS, token), {
-    statut: "signe",
-    adresse1, adresse2, tenantName, tenantSignatureImg, hash, userAgent,
+    statut: "signe", signatureMethod: "code_email",
+    adresse1, adresse2, tenantName, codeEmail, hash, userAgent,
     tenantSignedAt: serverTimestamp()
   });
 }

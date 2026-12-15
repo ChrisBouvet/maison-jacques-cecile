@@ -69,14 +69,16 @@ service cloud.firestore {
           && d.statut == "signe"
           && d.diff(resource.data).affectedKeys().hasOnly([
                "statut", "adresse1", "adresse2", "tenantName",
-               "tenantSignatureImg", "tenantSignedAt", "hash", "userAgent"])
+               "signatureMethod", "codeEmail", "tenantSignedAt", "hash", "userAgent"])
           && d.tenantSignedAt == request.time
           && d.adresse1 is string && d.adresse1.size() > 0 && d.adresse1.size() <= 200
           && d.adresse2 is string && d.adresse2.size() <= 200
           && d.tenantName is string && d.tenantName.size() > 0 && d.tenantName.size() <= 200
-          && d.tenantSignatureImg is string
-          && d.tenantSignatureImg.matches("^data:image/png;base64,.*")
-          && d.tenantSignatureImg.size() <= 300000
+          // Signature par code à usage unique envoyé à l'email du contrat
+          // (code généré et vérifié dans la page : preuve simple, pas un contrôle fort)
+          && d.signatureMethod == "code_email"
+          && d.codeEmail is string && d.codeEmail.size() > 0
+          && d.codeEmail == resource.data.email
           && d.hash is string && d.hash.matches("^[0-9a-f]{64}$")
           && d.userAgent is string && d.userAgent.size() <= 500;
       }

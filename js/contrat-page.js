@@ -1,7 +1,9 @@
 // ══════════════════════════════════════════════════
 //  PAGE CONTRAT (locataire) — pages/contrat.html?t={jeton}
 //  Affiche le contrat figé par l'admin, le fait passer de « envoye » à « ouvert »,
-//  puis recueille l'adresse, le nom et la signature dessinée du locataire.
+//  puis recueille l'adresse et le nom du locataire, et fait valider la signature par un
+//  code à usage unique envoyé à l'email du contrat. Le code est généré et vérifié dans la
+//  page (pas de serveur) : c'est une preuve simple, pas un contrôle de sécurité.
 //  Les modifications permises au locataire sont limitées par firestore.rules.
 //  Avec &apercu=1 (lien ouvert depuis l'admin), rien n'est modifié.
 // ══════════════════════════════════════════════════
@@ -28,14 +30,25 @@ const TXT = {
     adr2:       "Code postal, ville, pays",
     accept:     "J'ai lu le contrat et j'en accepte les conditions.",
     name:       "Vos nom et prénom",
-    sign:       "Votre signature (à la souris ou au doigt, dans le cadre)",
-    clear:      "Effacer",
+    codeIntro:  "Pour signer, nous allons vous envoyer un code à 6 chiffres par email, à l'adresse indiquée dans le contrat.",
+    sendCode:   "✉ Recevoir mon code par email",
+    sending:    "Envoi du code…",
+    codeSent:   e => `Un code vous a été envoyé à ${e} (pensez à regarder dans les courriers indésirables). Il est valable 30 minutes.`,
+    codeLabel:  "Code reçu par email",
+    resend:     "Renvoyer un code",
+    resendWait: n => `Renvoyer un code (dans ${n} s)`,
     submit:     "✍ Signer le contrat",
     signing:    "Signature en cours…",
     errAdr:     "Merci d'indiquer votre adresse.",
     errAccept:  "Merci de cocher la case d'acceptation du contrat.",
     errName:    "Merci d'indiquer vos nom et prénom.",
-    errSig:     "Merci de signer dans le cadre.",
+    errCode:    "Ce code n'est pas le bon. Vérifiez le dernier email reçu, ou demandez un nouveau code.",
+    errNoEmail: "Aucune adresse email n'est indiquée dans ce contrat : merci de nous contacter pour qu'il vous soit renvoyé.",
+    errExpired: "Ce code a expiré. Merci de demander un nouveau code.",
+    errSend:    "Le code n'a pas pu être envoyé. Vérifiez votre connexion et réessayez, ou contactez-nous.",
+    codeMailSubject: "Votre code de signature – Maison Jacques & Cécile",
+    codeMailIntro:   "Voici votre code pour signer votre contrat de location :",
+    codeMailNote:    "Il est valable 30 minutes. Si vous n'avez pas demandé ce code, ignorez simplement cet email.",
     errSave:    "La signature n'a pas pu être enregistrée. Rechargez la page et réessayez, ou contactez-nous.",
     confirmSign:"Confirmez-vous la signature du contrat ? Il ne pourra plus être modifié.",
     mailSubject:"Votre contrat de location signé – Maison Jacques & Cécile",
@@ -58,14 +71,25 @@ const TXT = {
     adr2:       "Postcode, town, country",
     accept:     "I have read the contract and accept its terms.",
     name:       "Your full name",
-    sign:       "Your signature (with the mouse or your finger, inside the box)",
-    clear:      "Clear",
+    codeIntro:  "To sign, we will send you a 6-digit code by email, to the address shown in the contract.",
+    sendCode:   "✉ Get my code by email",
+    sending:    "Sending the code…",
+    codeSent:   e => `A code has been sent to ${e} (please also check your spam folder). It is valid for 30 minutes.`,
+    codeLabel:  "Code received by email",
+    resend:     "Send a new code",
+    resendWait: n => `Send a new code (in ${n} s)`,
     submit:     "✍ Sign the contract",
     signing:    "Signing…",
     errAdr:     "Please enter your address.",
     errAccept:  "Please tick the box to accept the contract.",
     errName:    "Please enter your full name.",
-    errSig:     "Please sign inside the box.",
+    errCode:    "This code is not correct. Please check the latest email received, or ask for a new code.",
+    errNoEmail: "No email address is given in this contract: please contact us so that it can be sent to you again.",
+    errExpired: "This code has expired. Please ask for a new code.",
+    errSend:    "The code could not be sent. Please check your connection and try again, or contact us.",
+    codeMailSubject: "Your signature code – Maison Jacques & Cécile",
+    codeMailIntro:   "Here is your code to sign your rental contract:",
+    codeMailNote:    "It is valid for 30 minutes. If you did not request this code, simply ignore this email.",
     errSave:    "The signature could not be saved. Please reload the page and try again, or contact us.",
     confirmSign:"Do you confirm signing the contract? It can no longer be changed afterwards.",
     mailSubject:"Your signed rental contract – Maison Jacques & Cécile",
@@ -88,14 +112,25 @@ const TXT = {
     adr2:       "CAP, città, paese",
     accept:     "Ho letto il contratto e ne accetto le condizioni.",
     name:       "Nome e cognome",
-    sign:       "La sua firma (con il mouse o con il dito, nel riquadro)",
-    clear:      "Cancellare",
+    codeIntro:  "Per firmare, le invieremo un codice di 6 cifre per email, all'indirizzo indicato nel contratto.",
+    sendCode:   "✉ Ricevere il codice per email",
+    sending:    "Invio del codice…",
+    codeSent:   e => `Un codice è stato inviato a ${e} (controlli anche la posta indesiderata). È valido 30 minuti.`,
+    codeLabel:  "Codice ricevuto per email",
+    resend:     "Inviare un nuovo codice",
+    resendWait: n => `Inviare un nuovo codice (tra ${n} s)`,
     submit:     "✍ Firmare il contratto",
     signing:    "Firma in corso…",
     errAdr:     "La preghiamo di indicare il suo indirizzo.",
     errAccept:  "La preghiamo di spuntare la casella di accettazione del contratto.",
     errName:    "La preghiamo di indicare nome e cognome.",
-    errSig:     "La preghiamo di firmare nel riquadro.",
+    errCode:    "Questo codice non è corretto. Verifichi l'ultima email ricevuta, oppure chieda un nuovo codice.",
+    errNoEmail: "Nessun indirizzo email è indicato in questo contratto: ci contatti per ricevere un nuovo contratto.",
+    errExpired: "Questo codice è scaduto. La preghiamo di chiederne uno nuovo.",
+    errSend:    "Non è stato possibile inviare il codice. Verifichi la connessione e riprovi, oppure ci contatti.",
+    codeMailSubject: "Il suo codice di firma – Maison Jacques & Cécile",
+    codeMailIntro:   "Ecco il suo codice per firmare il contratto di locazione:",
+    codeMailNote:    "È valido 30 minuti. Se non ha richiesto questo codice, ignori semplicemente questa email.",
     errSave:    "Non è stato possibile registrare la firma. Ricarichi la pagina e riprovi, oppure ci contatti.",
     confirmSign:"Conferma la firma del contratto? Non potrà più essere modificato.",
     mailSubject:"Il suo contratto di locazione firmato – Maison Jacques & Cécile",
@@ -126,7 +161,7 @@ function showMessage(text, kind = "") {
 // ajoutés par la signature (mention horodatée, image, empreinte elle-même) : on peut donc
 // la recalculer plus tard à partir du document Firestore pour vérifier qu'il n'a pas changé.
 function contratText(c) {
-  const html = ContratTemplate.render({ ...c, tenantSignedAt: null, tenantSignatureImg: null, hash: null });
+  const html = ContratTemplate.render({ ...c, tenantSignedAt: null, tenantSignatureImg: null, codeEmail: null, hash: null });
   const div = document.createElement("div");
   div.innerHTML = html;
   return div.textContent.replace(/\s+/g, " ").trim();
@@ -136,68 +171,31 @@ async function sha256Hex(text) {
   return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
 }
 
-// ── Zone de signature (souris, doigt ou stylet) ──
-function createSignaturePad(canvas) {
-  const ctx = canvas.getContext("2d");
-  let drawing = false, empty = true, last = null, sizedWidth = 0;
+// ── Code à usage unique envoyé par email ──
+// Gardé dans sessionStorage avec la saisie du formulaire : sur mobile, aller lire l'email
+// peut faire recharger la page, et le locataire ne doit pas avoir à tout recommencer.
+const CODE_VALIDITY_MS = 30 * 60 * 1000;
+const RESEND_DELAY_S   = 30;
+const storeKey = token => "contrat-code-" + token;
+function loadState(token) {
+  try { return JSON.parse(sessionStorage.getItem(storeKey(token))) || {}; } catch { return {}; }
+}
+function saveState(token, state) {
+  try { sessionStorage.setItem(storeKey(token), JSON.stringify(state)); } catch {}
+}
+function newCode() {
+  return String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, "0");
+}
 
-  function resize() {
-    const r = canvas.getBoundingClientRect();
-    if (!r.width) return;
-    const dpr = window.devicePixelRatio || 1;
-    canvas.width  = Math.round(r.width * dpr);
-    canvas.height = Math.round(r.height * dpr);
-    sizedWidth = r.width;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.lineWidth = 2.2; ctx.lineCap = "round"; ctx.lineJoin = "round";
-    ctx.strokeStyle = ctx.fillStyle = "#1a1a2e";
-    empty = true;
-  }
-  const pos = e => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
-
-  canvas.addEventListener("pointerdown", e => {
-    if (canvas.getBoundingClientRect().width !== sizedWidth) resize();
-    drawing = true; last = pos(e);
-    canvas.setPointerCapture(e.pointerId);
-    ctx.beginPath(); ctx.arc(last.x, last.y, ctx.lineWidth / 2, 0, Math.PI * 2); ctx.fill();
-    empty = false;
-    e.preventDefault();
-  });
-  canvas.addEventListener("pointermove", e => {
-    if (!drawing) return;
-    const p = pos(e);
-    ctx.beginPath(); ctx.moveTo(last.x, last.y); ctx.lineTo(p.x, p.y); ctx.stroke();
-    last = p;
-  });
-  const stop = () => { drawing = false; };
-  canvas.addEventListener("pointerup", stop);
-  canvas.addEventListener("pointercancel", stop);
-
-  resize();
-  return {
-    isEmpty: () => empty,
-    clear: resize,
-    // PNG transparent recadré au plus près du tracé (format imposé par firestore.rules)
-    toDataURL() {
-      const { width: w, height: h } = canvas;
-      const px = ctx.getImageData(0, 0, w, h).data;
-      let x0 = w, y0 = h, x1 = -1, y1 = -1;
-      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-        if (px[(y * w + x) * 4 + 3]) {
-          if (x < x0) x0 = x; if (x > x1) x1 = x;
-          if (y < y0) y0 = y; if (y > y1) y1 = y;
-        }
-      }
-      if (x1 < 0) return null;
-      const m = 8;
-      x0 = Math.max(0, x0 - m); y0 = Math.max(0, y0 - m);
-      x1 = Math.min(w - 1, x1 + m); y1 = Math.min(h - 1, y1 + m);
-      const out = document.createElement("canvas");
-      out.width = x1 - x0 + 1; out.height = y1 - y0 + 1;
-      out.getContext("2d").drawImage(canvas, x0, y0, out.width, out.height, 0, 0, out.width, out.height);
-      return out.toDataURL("image/png");
-    }
-  };
+function sendCodeEmail(c, code) {
+  const contenu = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5;color:#222;">
+<p>${esc(t().greeting)}${c.nom ? " " + esc(c.nom) : ""},</p>
+<p>${esc(t().codeMailIntro)}</p>
+<p style="margin:24px 0;font-size:28px;font-weight:bold;letter-spacing:6px;">${esc(code)}</p>
+<p style="font-size:13px;color:#666;">${esc(t().codeMailNote)}</p>
+<p>${esc(t().signoff)}<br>Christophe<br><a href="${SITE_URL}">maison-jacques-cecile.fr</a></p>
+</div>`;
+  return sendEmail(EMAILJS_GENERIC_TEMPLATE_ID, { to_email: c.email, sujet: t().codeMailSubject, contenu });
 }
 
 // ── Affichage ──
@@ -231,41 +229,108 @@ function sendSignedEmail(c) {
 function setupForm(c, token) {
   const form = $("ctpForm");
   form.querySelectorAll("[data-t]").forEach(el => { el.textContent = t()[el.dataset.t]; });
-  if (!$("ctpName").value) $("ctpName").value = c.nom || "";
+  const state = loadState(token);
+  $("ctpAdr1").value = state.adresse1 ?? $("ctpAdr1").value;
+  $("ctpAdr2").value = state.adresse2 ?? $("ctpAdr2").value;
+  $("ctpAccept").checked = !!state.accept;
+  $("ctpName").value = state.tenantName || $("ctpName").value || c.nom || "";
   form.style.display = "block";
-  const pad = createSignaturePad($("ctpPad"));
-  $("ctpClear").addEventListener("click", () => pad.clear());
+  if (!c.email) {   // pas d'email dans le contrat : impossible d'envoyer le code
+    $("ctpSendCode").disabled = true;
+    $("ctpError").textContent = t().errNoEmail;
+    $("ctpError").style.display = "block";
+  }
+
+  const fields = () => ({
+    adresse1:   $("ctpAdr1").value.trim().slice(0, 200),
+    adresse2:   $("ctpAdr2").value.trim().slice(0, 200),
+    tenantName: $("ctpName").value.trim().slice(0, 200),
+    accept:     $("ctpAccept").checked
+  });
+  const remember = () => saveState(token, { ...loadState(token), ...fields() });
 
   // L'adresse apparaît dans le contrat au fur et à mesure de la saisie
   const live = () => renderDoc({ ...c, adresse1: $("ctpAdr1").value.trim(), adresse2: $("ctpAdr2").value.trim() });
+  ["ctpAdr1", "ctpAdr2", "ctpName", "ctpAccept"].forEach(id => $(id).addEventListener("input", remember));
   $("ctpAdr1").addEventListener("input", live);
   $("ctpAdr2").addEventListener("input", live);
+  live();
 
   const err = $("ctpError");
   const fail = msg => { err.textContent = msg; err.style.display = "block"; };
+  const check = f => {
+    if (!f.adresse1)   return t().errAdr;
+    if (!f.accept)     return t().errAccept;
+    if (!f.tenantName) return t().errName;
+    return "";
+  };
+
+  // Bouton « Renvoyer un code » désactivé pendant RESEND_DELAY_S secondes après un envoi
+  let timer = null;
+  function updateResend() {
+    const left = Math.ceil(((loadState(token).sentAt || 0) + RESEND_DELAY_S * 1000 - Date.now()) / 1000);
+    const btn = $("ctpResend");
+    btn.disabled = left > 0;
+    btn.textContent = left > 0 ? t().resendWait(left) : t().resend;
+    if (left <= 0) { clearInterval(timer); timer = null; }
+  }
+  function showCodeStep() {
+    $("ctpSendCode").parentElement.style.display = "none";
+    $("ctpCodeStep").style.display = "block";
+    $("ctpCodeSent").textContent = t().codeSent(c.email);
+    updateResend();
+    if (!timer) timer = setInterval(updateResend, 1000);
+  }
+
+  async function requestCode(btn) {
+    err.style.display = "none";
+    const msg = check(fields());
+    if (msg) return fail(msg);
+    const label = btn.textContent;
+    btn.disabled = true; btn.textContent = t().sending;
+    const code = newCode();
+    try {
+      await sendCodeEmail(c, code);
+      saveState(token, { ...fields(), code, sentAt: Date.now() });
+      $("ctpCode").value = "";
+      showCodeStep();
+      $("ctpCode").focus();
+    } catch (e) {
+      console.error("EmailJS error :", e);
+      fail(t().errSend);
+      btn.disabled = false; btn.textContent = label;
+    }
+  }
+  $("ctpSendCode").addEventListener("click", e => requestCode(e.currentTarget));
+  $("ctpResend").addEventListener("click", e => requestCode(e.currentTarget));
+
+  // Code déjà envoyé avant un rechargement de la page
+  if (state.code && Date.now() - state.sentAt < CODE_VALIDITY_MS) showCodeStep();
 
   form.addEventListener("submit", async e => {
     e.preventDefault();
     err.style.display = "none";
-    const adresse1   = $("ctpAdr1").value.trim().slice(0, 200);
-    const adresse2   = $("ctpAdr2").value.trim().slice(0, 200);
-    const tenantName = $("ctpName").value.trim().slice(0, 200);
-    if (!adresse1)                 return fail(t().errAdr);
-    if (!$("ctpAccept").checked)   return fail(t().errAccept);
-    if (!tenantName)               return fail(t().errName);
-    const img = pad.isEmpty() ? null : pad.toDataURL();
-    if (!img)                      return fail(t().errSig);
-    if (img.length > 300000)       return fail(t().errSig);
+    const f = fields();
+    const msg = check(f);
+    if (msg) return fail(msg);
+    const st = loadState(token);
+    // Touche Entrée avant l'envoi du code : on envoie le code
+    if (!st.code || $("ctpCodeStep").style.display === "none") return requestCode($("ctpSendCode"));
+    if (Date.now() - st.sentAt > CODE_VALIDITY_MS) return fail(t().errExpired);
+    if ($("ctpCode").value.replace(/\D/g, "") !== st.code) return fail(t().errCode);
     if (!confirm(t().confirmSign)) return;
 
     const btn = $("ctpSubmit");
     btn.disabled = true; btn.textContent = t().signing;
     try {
+      const { adresse1, adresse2, tenantName } = f;
       const hash = await sha256Hex(contratText({ ...c, adresse1, adresse2 }));
       await signContrat(token, {
-        adresse1, adresse2, tenantName, tenantSignatureImg: img, hash,
+        adresse1, adresse2, tenantName, codeEmail: c.email, hash,
         userAgent: navigator.userAgent.slice(0, 500)
       });
+      try { sessionStorage.removeItem(storeKey(token)); } catch {}
+      clearInterval(timer);
       const signed = await getContrat(token);
       showSigned(signed, true);
       window.scrollTo({ top: 0, behavior: "smooth" });

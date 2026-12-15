@@ -11,7 +11,8 @@
        total: 600,                         // montant total à payer (taxe incluse), saisi par le propriétaire
        iban, bic,                          // lus depuis Firestore (config), jamais en dur dans le dépôt
        ownerSignedAt, ownerSignatureImg,   // date ISO + image (dataURL)
-       tenantSignedAt, tenantSignatureImg, // vides tant que le locataire n'a pas signé
+       tenantSignedAt, tenantName, codeEmail, // vides tant que le locataire n'a pas signé
+       tenantSignatureImg,                 // image de signature dessinée (anciens contrats seulement)
        hash                                // empreinte SHA-256 du texte signé
      });
    ============================================================ */
@@ -107,6 +108,7 @@
       esign: 'Le présent contrat est signé électroniquement.',
       ownerSigned: (place, d) => `Signé électroniquement par le propriétaire, à ${place}, le ${d}.`,
       tenantSigned: (d, t) => `Signé électroniquement par le locataire le ${d} à ${t}.`,
+      tenantVerified: (n, e) => `Signataire : ${n}, identifié par un code à usage unique envoyé à ${e}.`,
       tenantPending: 'En attente de la signature du locataire.',
       lTenant: 'Le locataire', lOwner: 'Le propriétaire',
       hashLabel: 'Empreinte du document signé (SHA-256)',
@@ -136,6 +138,7 @@
       esign: 'This contract is signed electronically.',
       ownerSigned: (place, d) => `Electronically signed by the owner in ${place} on ${d}.`,
       tenantSigned: (d, t) => `Electronically signed by the tenant on ${d} at ${t}.`,
+      tenantVerified: (n, e) => `Signatory: ${n}, identified by a one-time code sent to ${e}.`,
       tenantPending: 'Awaiting the tenant’s signature.',
       lTenant: 'The tenant', lOwner: 'The owner',
       hashLabel: 'Fingerprint of the signed document (SHA-256)',
@@ -165,6 +168,7 @@
       esign: 'Il presente contratto è firmato elettronicamente.',
       ownerSigned: (place, d) => `Firmato elettronicamente dal proprietario a ${place}, il ${d}.`,
       tenantSigned: (d, t) => `Firmato elettronicamente dal locatario il ${d} alle ore ${t}.`,
+      tenantVerified: (n, e) => `Firmatario: ${n}, identificato tramite un codice monouso inviato a ${e}.`,
       tenantPending: 'In attesa della firma del locatario.',
       lTenant: 'Il locatario', lOwner: 'Il proprietario',
       hashLabel: 'Impronta del documento firmato (SHA-256)',
@@ -237,6 +241,7 @@
       : '';
     const tenantSig = d.tenantSignedAt
       ? `<p class="ct-sigmention">${t.tenantSigned(fmtDate(d.tenantSignedAt, lang), fmtTime(d.tenantSignedAt, lang))}</p>` +
+        (d.codeEmail ? `<p class="ct-sigmention">${t.tenantVerified(esc(d.tenantName || d.nom), esc(d.codeEmail))}</p>` : '') +
         (d.tenantSignatureImg ? `<img class="ct-sigimg" src="${esc(d.tenantSignatureImg)}" alt="">` : '')
       : `<p class="ct-sigmention ct-pending">${t.tenantPending}</p>`;
 
