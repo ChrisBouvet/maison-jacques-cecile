@@ -37,8 +37,6 @@
     /* Tableau compact pour que les 10 colonnes tiennent dans la largeur */
     #reservationTable th { padding: 0.6rem 0.55rem; letter-spacing: 0.03em; font-size: 0.72rem; }
     #reservationTable td { padding: 0.6rem 0.55rem; }
-    #reservationTable td.resa-msg { max-width: 200px; }
-    #reservationTable td.resa-msg div { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
     #reservationTable td.resa-actions { min-width: 110px; }
     .planning-table th.sortable::after { content: " ↕"; opacity: 0.4; }
     .planning-table th.sortable.asc::after  { content: " ▲"; opacity: 1; }
@@ -287,11 +285,11 @@
         <table class="planning-table" id="reservationTable">
           <thead>
             <tr>
-              <th class="sortable" data-sort="apt">Appartement</th><th class="sortable" data-sort="start">Arrivée</th><th class="sortable" data-sort="end">Départ</th><th class="sortable" data-sort="nom">Locataire</th><th class="sortable" data-sort="statut">Statut</th><th class="sortable" data-sort="type">Type</th><th class="sortable" data-sort="contrat">Contrat</th><th class="sortable" data-sort="origine">Origine</th><th class="sortable" data-sort="modif">Dernière modif.</th><th>Message</th><th>Actions</th>
+              <th class="sortable" data-sort="apt">Appartement</th><th class="sortable" data-sort="start">Arrivée</th><th class="sortable" data-sort="end">Départ</th><th class="sortable" data-sort="nom">Locataire</th><th class="sortable" data-sort="statut">Statut</th><th class="sortable" data-sort="type">Type</th><th class="sortable" data-sort="contrat">Contrat</th><th class="sortable" data-sort="origine">Origine</th><th class="sortable" data-sort="modif">Dernière modif.</th><th>Actions</th>
             </tr>
           </thead>
           <tbody id="reservationTableBody">
-            <tr><td colspan="11" style="text-align:center;color:var(--gris);font-style:italic;padding:1.5rem;">Chargement…</td></tr>
+            <tr><td colspan="10" style="text-align:center;color:var(--gris);font-style:italic;padding:1.5rem;">Chargement…</td></tr>
           </tbody>
         </table>
       </div>
@@ -891,7 +889,7 @@ function renderTable(resas) {
   const q = normalize(_search.trim());
   const sorted = applySort(window._reservationsCache.filter(r => matchesSearch(r, q)));
   if (sorted.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="11" style="text-align:center;color:var(--gris);font-style:italic;padding:1.5rem;">${q ? "Aucune réservation ne correspond à la recherche." : "Aucune réservation."}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="10" style="text-align:center;color:var(--gris);font-style:italic;padding:1.5rem;">${q ? "Aucune réservation ne correspond à la recherche." : "Aucune réservation."}</td></tr>`;
     renderPagination(0);
     return;
   }
@@ -909,7 +907,6 @@ function renderTable(resas) {
       <td>${contratBadge(r)}</td>
       <td>${escHtml(origineLabel(r))}</td>
       <td style="white-space:nowrap;">${fmtModif(lastModif(r))}</td>
-      <td class="resa-msg" style="font-size:0.8rem;color:var(--gris)"><div title="${escHtml(r.message||r.notes||"")}">${r.message||r.notes||""}</div></td>
       <td class="resa-actions">
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           ${r.statut==="en_attente"?`
