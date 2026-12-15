@@ -218,12 +218,15 @@
     }
 
     /* FINANCES */
-    .finances-placeholder {
-      text-align: center;
-      padding: 5rem 2rem;
-      color: var(--gris);
-    }
-    .finances-placeholder span { font-size: 3rem; display: block; margin-bottom: 1rem; }
+    #financesTable td.num, #financesTable th.num { text-align: right; white-space: nowrap; }
+    #financesTable td { padding: 0.55rem 0.55rem; }
+    #financesTable th { padding: 0.6rem 0.55rem; font-size: 0.72rem; letter-spacing: 0.03em; }
+    #financesTable tr.fin-refusee td { opacity: 0.5; }
+    #financesTable tr.fin-editing td { background: var(--creme); }
+    #financesTable td.fin-empty { color: var(--gris); }
+    #financesTable input.fin-input { width: 6.5rem; padding: 0.3rem 0.4rem; text-align: right; font-family: 'Jost', sans-serif; font-size: 0.85rem; border: 1px solid var(--or-clair); border-radius: 4px; }
+    #financesTable tfoot td { font-weight: 600; border-top: 2px solid var(--or-clair); background: var(--blanc); }
+    #financesTable td.fin-actions { white-space: nowrap; }
   </style>
 </head>
 <body>
@@ -630,10 +633,21 @@
 
     <!-- ══ ONGLET 3 : FINANCES ══ -->
     <div class="admin-panel" id="panel-finances">
-      <div class="finances-placeholder">
-        <span>💶</span>
-        <h3>Module Finances</h3>
-        <p style="color:var(--gris);">À construire — suivi des revenus, charges et solde de l'indivision.</p>
+      <p style="font-size:0.88rem;color:var(--gris);margin-bottom:1rem;">Total = montant + taxe de séjour + linge ; reste = total − acompte. À la création, la taxe de séjour (0,80 € par adulte et par nuit) et l'acompte (30 % du total) sont préremplis, ainsi que le montant si un contrat a été préparé.</p>
+      <div style="overflow-x:auto;">
+        <table class="planning-table" id="financesTable">
+          <thead>
+            <tr>
+              <th>Appartement</th><th>Arrivée</th><th>Départ</th><th>Locataire</th>
+              <th class="num">Montant</th><th class="num">Taxes de séjour</th><th class="num">Linge</th>
+              <th class="num">Total</th><th class="num">Acompte</th><th class="num">Reste</th><th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="financesTableBody">
+            <tr><td colspan="11" style="text-align:center;color:var(--gris);font-style:italic;padding:1.5rem;">Chargement…</td></tr>
+          </tbody>
+          <tfoot id="financesTableFoot"></tfoot>
+        </table>
       </div>
     </div>
 
@@ -651,7 +665,7 @@ import { initializeApp, getApps, getApp }
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged }
                                 from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { getFirestore, collection, addDoc, getDocs, doc, updateDoc, deleteDoc,
-         query, orderBy, onSnapshot, where }
+         query, orderBy, onSnapshot, where, deleteField }
                                 from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import { subscribeAll, subscribePeriodesStore, isRangeFermee, linkArrivalDeparture, sendEmail }
                                 from "../js/calendar-firebase.js";
@@ -759,6 +773,7 @@ function startAdmin() {
   subscribeAll(resas => {
     window._reservationsCache = sortReservations(resas);
     renderTable(resas);
+    renderFinances();
   });
   subscribePeriodesStore(renderFermeList);
   initAdminForm();
@@ -769,9 +784,154 @@ function startAdmin() {
   subscribeContrats(list => {
     _contrats = list;
     renderTable(window._reservationsCache || []);
+    renderFinances();
     if (_contratResaId) refreshContratState();
   });
 }
+
+// ══════════════════════════════════════════════════
+//  FINANCES
+//  Montants rangés dans la réservation, champ `finances` :
+//  { montant, taxeSejour, linge, acompte } (nombres, en euros).
+//  Total et reste sont calculés à l'affichage, jamais stockés.
+// ══════════════════════════════════════════════════
+const FIN_FIELDS = ["montant", "taxeSejour", "linge", "acompte"];
+let _finEditId = null;     // réservation dont la ligne est en cours de saisie
+let _finDraft  = null;     // valeurs saisies, conservées si la liste se met à jour pendant la saisie
+
+const round2 = x => Math.round(x * 100) / 100;
+const euros  = x => ContratTemplate.money(x || 0, "fr");
+const finTotal = f => round2((f.montant || 0) + (f.taxeSejour || 0) + (f.linge || 0));
+const finReste = f => round2(finTotal(f) - (f.acompte || 0));
+
+// Valeurs proposées à la création : taxe de séjour et acompte calculés comme dans le contrat,
+// montant repris du contrat préparé s'il y en a un (son total inclut la taxe de séjour).
+function finDefaults(r) {
+  const c = activeContrat(r.id);
+  const nights = r.start && r.end ? Math.max(0, Math.round((new Date(r.end) - new Date(r.start)) / 86400000)) : 0;
+  const adults = parseInt(c?.adults ?? r.adults, 10) || 0;
+  const taxeSejour = round2(nights * adults * ContratTemplate.CONFIG.taxPerAdultNight);
+  const montant = c?.total ? round2(Math.max(0, c.total - taxeSejour)) : 0;
+  const f = { montant, taxeSejour, linge: 0 };
+  f.acompte = round2(finTotal(f) * ContratTemplate.CONFIG.depositRate);
+  return f;
+}
+
+function readFinInputs() {
+  const row = document.querySelector(`#financesTableBody tr[data-id="${_finEditId}"]`);
+  if (!row) return _finDraft;
+  const f = {};
+  FIN_FIELDS.forEach(k => {
+    const v = row.querySelector(`input[data-fin="${k}"]`)?.value.replace(",", ".").trim();
+    f[k] = v ? round2(parseFloat(v) || 0) : 0;
+  });
+  return f;
+}
+
+function renderFinances() {
+  const tbody = document.getElementById("financesTableBody");
+  if (!tbody) return;
+  if (_finEditId) _finDraft = readFinInputs();
+  const resas = [...(window._reservationsCache || [])]
+    .sort((a, b) => (b.start || "").localeCompare(a.start || ""));
+  if (_finEditId && !resas.some(r => r.id === _finEditId)) { _finEditId = null; _finDraft = null; }
+  if (!resas.length) {
+    tbody.innerHTML = `<tr><td colspan="11" style="text-align:center;color:var(--gris);font-style:italic;padding:1.5rem;">Aucune réservation.</td></tr>`;
+    document.getElementById("financesTableFoot").innerHTML = "";
+    return;
+  }
+  const input = (k, v) => `<input class="fin-input" type="text" inputmode="decimal" data-fin="${k}" value="${v ? String(v).replace(".", ",") : ""}">`;
+  tbody.innerHTML = resas.map(r => {
+    const base = `
+      <td>${APT_LABELS[r.apt]||r.apt||"—"}</td>
+      <td>${fmt(r.start)}</td><td>${fmt(r.end)}</td>
+      <td>${escHtml(r.nom||r.tenant||"—")}</td>`;
+    const cls = r.statut === "refusee" ? "fin-refusee" : "";
+    if (r.id === _finEditId) {
+      const f = _finDraft;
+      return `<tr data-id="${r.id}" class="fin-editing">${base}
+        ${FIN_FIELDS.slice(0, 3).map(k => `<td class="num">${input(k, f[k])}</td>`).join("")}
+        <td class="num" data-fin-out="total">${euros(finTotal(f))}</td>
+        <td class="num">${input("acompte", f.acompte)}</td>
+        <td class="num" data-fin-out="reste">${euros(finReste(f))}</td>
+        <td class="fin-actions"><div style="display:flex;gap:6px;">
+          <button onclick="saveFinances('${r.id}')" class="btn-action btn-confirm" title="Enregistrer">✓</button>
+          <button onclick="cancelFinances()" class="btn-action btn-refuse" title="Annuler">✗</button>
+        </div></td></tr>`;
+    }
+    const f = r.finances;
+    if (!f) {
+      return `<tr data-id="${r.id}" class="${cls}">${base}
+        ${'<td class="num fin-empty">—</td>'.repeat(6)}
+        <td class="fin-actions"><button onclick="createFinances('${r.id}')" class="btn-action btn-edit" title="Créer">➕</button></td></tr>`;
+    }
+    return `<tr data-id="${r.id}" class="${cls}">${base}
+      <td class="num">${euros(f.montant)}</td><td class="num">${euros(f.taxeSejour)}</td><td class="num">${euros(f.linge)}</td>
+      <td class="num"><strong>${euros(finTotal(f))}</strong></td>
+      <td class="num">${euros(f.acompte)}</td><td class="num">${euros(finReste(f))}</td>
+      <td class="fin-actions"><div style="display:flex;gap:6px;">
+        <button onclick="editFinances('${r.id}')" class="btn-action btn-edit" title="Modifier">✎</button>
+        <button onclick="deleteFinances('${r.id}')" class="btn-action btn-delete" title="Supprimer les montants">🗑</button>
+      </div></td></tr>`;
+  }).join("");
+
+  // Sommes des montants enregistrés (hors réservations refusées)
+  const sum = { montant: 0, taxeSejour: 0, linge: 0, acompte: 0, total: 0, reste: 0 };
+  resas.filter(r => r.finances && r.statut !== "refusee").forEach(r => {
+    FIN_FIELDS.forEach(k => { sum[k] += r.finances[k] || 0; });
+    sum.total += finTotal(r.finances); sum.reste += finReste(r.finances);
+  });
+  document.getElementById("financesTableFoot").innerHTML = `<tr>
+    <td colspan="4">Total (hors refusées)</td>
+    <td class="num">${euros(sum.montant)}</td><td class="num">${euros(sum.taxeSejour)}</td><td class="num">${euros(sum.linge)}</td>
+    <td class="num">${euros(sum.total)}</td><td class="num">${euros(sum.acompte)}</td><td class="num">${euros(sum.reste)}</td><td></td></tr>`;
+
+  if (_finEditId) {
+    const row = tbody.querySelector(`tr[data-id="${_finEditId}"]`);
+    row?.querySelectorAll("input.fin-input").forEach(el => {
+      el.addEventListener("input", () => {
+        const f = readFinInputs();
+        row.querySelector('[data-fin-out="total"]').textContent = euros(finTotal(f));
+        row.querySelector('[data-fin-out="reste"]').textContent = euros(finReste(f));
+      });
+      el.addEventListener("keydown", e => {
+        if (e.key === "Enter") saveFinances(_finEditId);
+        if (e.key === "Escape") cancelFinances();
+      });
+    });
+  }
+}
+
+function startFinEdit(id, values) {
+  _finEditId = id;
+  _finDraft = values;
+  renderFinances();
+  document.querySelector(`#financesTableBody tr[data-id="${id}"] input.fin-input`)?.focus();
+}
+window.createFinances = id => {
+  const r = (window._reservationsCache||[]).find(x => x.id === id);
+  if (r) startFinEdit(id, finDefaults(r));
+};
+window.editFinances = id => {
+  const r = (window._reservationsCache||[]).find(x => x.id === id);
+  if (r?.finances) startFinEdit(id, { ...r.finances });
+};
+window.cancelFinances = () => { _finEditId = null; _finDraft = null; renderFinances(); };
+window.saveFinances = async id => {
+  const f = readFinInputs();
+  if (FIN_FIELDS.some(k => f[k] < 0)) { showToast("Les montants ne peuvent pas être négatifs.", "error"); return; }
+  try {
+    await updateReservation(id, { finances: f });
+    _finEditId = null; _finDraft = null;
+    renderFinances();
+    showToast("Montants enregistrés.", "success");
+  } catch (e) { console.error(e); showToast("Erreur d'enregistrement.", "error"); }
+};
+window.deleteFinances = async id => {
+  if (!confirm("Supprimer les montants de cette réservation ? La réservation elle-même est conservée.")) return;
+  try { await updateReservation(id, { finances: deleteField() }); showToast("Montants supprimés."); }
+  catch (e) { console.error(e); showToast("Erreur.", "error"); }
+};
 
 // ══════════════════════════════════════════════════
 //  TABLE DES RÉSERVATIONS
