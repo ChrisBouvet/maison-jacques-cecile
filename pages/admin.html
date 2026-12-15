@@ -355,6 +355,7 @@
 
         <div style="display:flex;gap:0.75rem;flex-wrap:wrap;">
           <button type="button" id="contratSend" class="btn btn--or">✍ Signer et envoyer</button>
+          <button type="button" id="contratHorsSite" class="btn btn--outline" title="Contrat signé autrement (papier, PDF…) : il n'apparaîtra plus « À faire »">✔ Contrat déjà fait hors du site</button>
           <button type="button" id="contratClose" class="btn btn--outline">Fermer</button>
         </div>
 
@@ -1507,6 +1508,7 @@ function refreshContratState() {
   const c = activeContrat(_contratResaId);
   [...f.elements].forEach(el => { el.disabled = !!c; });
   sendBtn.style.display = c ? "none" : "";
+  document.getElementById("contratHorsSite").style.display = c ? "none" : "";
   if (!c) { box.style.display = "none"; updateContratPreview(); return; }
 
   const when = iso => iso ? new Date(iso).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }) : "";
@@ -1629,6 +1631,19 @@ function initContratForm() {
   document.getElementById("contratExisting").addEventListener("click", e => {
     const btn = e.target.closest("[data-ct-action]");
     if (btn) onContratAction(btn.dataset.ctAction);
+  });
+  // Contrat signé autrement (papier, PDF…) : coche contratHorsSite sur la réservation
+  // (même effet que la case du formulaire de modification) et ferme le panneau
+  document.getElementById("contratHorsSite").addEventListener("click", async () => {
+    const resaId = _contratResaId;
+    const r = (window._reservationsCache||[]).find(x => x.id === resaId);
+    if (!r || !confirm(`Marquer le contrat de ${r.nom || r.tenant || "cette réservation"} comme déjà fait hors du site ?`)) return;
+    try {
+      await updateReservation(resaId, { contratHorsSite: true });
+      document.getElementById("contratWrap").style.display = "none";
+      _contratResaId = null;
+      showToast("Contrat marqué comme fait hors du site.", "success");
+    } catch (e) { console.error(e); showToast("Erreur d'enregistrement.", "error"); }
   });
   document.getElementById("contratClose").addEventListener("click", () => {
     document.getElementById("contratWrap").style.display = "none";
