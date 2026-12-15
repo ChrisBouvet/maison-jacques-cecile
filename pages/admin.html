@@ -637,13 +637,13 @@
         <table class="planning-table" id="financesTable">
           <thead>
             <tr>
-              <th>Appartement</th><th>Arrivée</th><th>Départ</th><th>Locataire</th>
+              <th>Appartement</th><th>Arrivée</th><th>Départ</th><th>Locataire</th><th>Type</th><th>Origine</th>
               <th class="num">Montant</th><th class="num">Taxes de séjour</th><th class="num">Linge</th>
               <th class="num">Total</th><th class="num">Acompte</th><th class="num">Reste</th><th>Actions</th>
             </tr>
           </thead>
           <tbody id="financesTableBody">
-            <tr><td colspan="11" style="text-align:center;color:var(--gris);font-style:italic;padding:1.5rem;">Chargement…</td></tr>
+            <tr><td colspan="13" style="text-align:center;color:var(--gris);font-style:italic;padding:1.5rem;">Chargement…</td></tr>
           </tbody>
           <tfoot id="financesTableFoot"></tfoot>
         </table>
@@ -835,7 +835,7 @@ function renderFinances() {
     .sort((a, b) => (b.start || "").localeCompare(a.start || ""));
   if (_finEditId && !resas.some(r => r.id === _finEditId)) { _finEditId = null; _finDraft = null; }
   if (!resas.length) {
-    tbody.innerHTML = `<tr><td colspan="11" style="text-align:center;color:var(--gris);font-style:italic;padding:1.5rem;">Aucune réservation.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="13" style="text-align:center;color:var(--gris);font-style:italic;padding:1.5rem;">Aucune réservation.</td></tr>`;
     document.getElementById("financesTableFoot").innerHTML = "";
     return;
   }
@@ -844,7 +844,9 @@ function renderFinances() {
     const base = `
       <td>${APT_LABELS[r.apt]||r.apt||"—"}</td>
       <td>${fmt(r.start)}</td><td>${fmt(r.end)}</td>
-      <td>${escHtml(r.nom||r.tenant||"—")}</td>`;
+      <td>${escHtml(r.nom||r.tenant||"—")}</td>
+      <td>${r.type==="famille"?FAMILLE_TAG:""}</td>
+      <td>${escHtml(origineLabel(r))}</td>`;
     const cls = r.statut === "refusee" ? "fin-refusee" : "";
     if (r.id === _finEditId) {
       const f = _finDraft;
@@ -881,7 +883,7 @@ function renderFinances() {
     sum.total += finTotal(r.finances); sum.reste += finReste(r.finances);
   });
   document.getElementById("financesTableFoot").innerHTML = `<tr>
-    <td colspan="4">Total (hors refusées)</td>
+    <td colspan="6">Total (hors refusées)</td>
     <td class="num">${euros(sum.montant)}</td><td class="num">${euros(sum.taxeSejour)}</td><td class="num">${euros(sum.linge)}</td>
     <td class="num">${euros(sum.total)}</td><td class="num">${euros(sum.acompte)}</td><td class="num">${euros(sum.reste)}</td><td></td></tr>`;
 
