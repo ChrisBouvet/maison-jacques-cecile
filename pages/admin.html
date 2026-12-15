@@ -766,12 +766,15 @@ function fmtModif(iso) {
   return d.toLocaleDateString("fr-FR") + `<br><span style="font-size:0.78rem;color:var(--gris)">${d.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})}</span>`;
 }
 // État du contrat d'une réservation (clé de CONTRAT_STATUTS), ou null si sans objet :
-// pas de contrat pour le 1er étage, les séjours de la famille ni les réservations non
-// confirmées, et pas de « À faire » une fois le séjour terminé (un contrat déjà envoyé
+// pas de contrat pour le 1er étage, les séjours de la famille, les réservations Abritel
+// (contrat géré par la plateforme) ni les réservations non confirmées, et pas de « À faire » une fois le séjour terminé (un contrat déjà envoyé
 // garde son état). « Fait hors site » : case cochée dans l'édition de la réservation
 // pour un contrat signé autrement (papier, PDF…).
+// Réservation pour laquelle un contrat est à gérer depuis le site
+const contratAGerer = r => r.statut === "confirmee" && r.type !== "famille" && r.origine !== "abritel"
+                        && (r.apt === "rdc" || r.apt === "2eme");
 function contratStatut(r) {
-  if (r.statut !== "confirmee" || r.type === "famille" || (r.apt !== "rdc" && r.apt !== "2eme")) return null;
+  if (!contratAGerer(r)) return null;
   const c = activeContrat(r.id);
   if (c) return CONTRAT_STATUTS[c.statut] ? c.statut : "afaire";
   if (r.contratHorsSite) return "horssite";
@@ -853,7 +856,7 @@ function renderTable(resas) {
           ${r.statut==="en_attente"?`
             <button onclick="validateResa('${r.id}')" class="btn-action btn-confirm" title="Valider">✓</button>
             <button onclick="refuseResa('${r.id}')" class="btn-action btn-refuse" title="Refuser">✗</button>`:""}
-          ${r.statut==="confirmee"&&r.type!=="famille"&&!r.contratHorsSite&&(r.apt==="rdc"||r.apt==="2eme")&&!(r.end&&r.end<today)?`<button onclick="prepareContrat('${r.id}')" class="btn-action btn-edit" title="Préparer le contrat">📝</button>`:""}
+          ${contratAGerer(r)&&!r.contratHorsSite&&!(r.end&&r.end<today)?`<button onclick="prepareContrat('${r.id}')" class="btn-action btn-edit" title="Préparer le contrat">📝</button>`:""}
           ${r.phone?`<button onclick="whatsappResa('${r.id}')" class="btn-action btn-whatsapp" title="Écrire sur WhatsApp">💬</button>`:""}
           <button onclick="editResa('${r.id}')" class="btn-action btn-edit" title="Modifier">✎</button>
           <button onclick="deleteResa('${r.id}')" class="btn-action btn-delete" title="Supprimer">🗑</button>
