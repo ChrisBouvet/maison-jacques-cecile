@@ -39,6 +39,11 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
+    // ── Compte bancaire : opérations importées des relevés (admin uniquement) ──
+    match /operations/{docId} {
+      allow read, write: if isAdmin();
+    }
+
     // ── Contrats de location ──
     // L'identifiant du document est le jeton aléatoire envoyé au locataire
     // (pages/contrat.html?t={jeton}). Statuts : envoye → ouvert → signe, ou annule.

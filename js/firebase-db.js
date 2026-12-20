@@ -6,7 +6,7 @@ import { getFirestore,
          collection, addDoc, getDocs,
          doc, getDoc, updateDoc, deleteDoc, setDoc,
          query, orderBy, where,
-         onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+         onSnapshot, serverTimestamp, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
 const FIREBASE_CONFIG = {
   apiKey:            "AIzaSyA9CAebB6SzWUY5jJkpMWRxY3X0GlGtQeU",
@@ -214,4 +214,35 @@ export async function signContrat(token, { adresse1, adresse2, tenantName, codeE
     adresse1, adresse2, tenantName, codeEmail, hash, userAgent,
     tenantSignedAt: serverTimestamp()
   });
+}
+
+// ══════════════════════════════════════════════════
+//  COMPTE BANCAIRE
+//  Document operations/{id} : une opération importée d'un relevé CSV de la banque.
+//  L'identifiant est calculé à partir de l'opération (cf. pages/admin.html), pour
+//  qu'un relevé importé deux fois ne crée pas de doublons. Admin uniquement.
+// ══════════════════════════════════════════════════
+const COL_OPERATIONS = "operations";
+
+export function subscribeOperations(callback) {
+  return onSnapshot(collection(db, COL_OPERATIONS), snap => {
+    callback(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+  }, err => console.error("Firestore operations error:", err));
+}
+
+// ops : [{ id, ...champs }] ; écrites par lots (500 écritures au plus par lot)
+export async function importOperations(ops) {
+  for (let i = 0; i < ops.length; i += 400) {
+    const batch = writeBatch(db);
+    ops.slice(i, i + 400).forEach(({ id, ...data }) => batch.set(doc(db, COL_OPERATIONS, id), data));
+    await batch.commit();
+  }
+}
+
+export async function updateOperation(id, data) {
+  await updateDoc(doc(db, COL_OPERATIONS, id), data);
+}
+
+export async function deleteOperation(id) {
+  await deleteDoc(doc(db, COL_OPERATIONS, id));
 }

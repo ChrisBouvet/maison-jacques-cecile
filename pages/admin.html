@@ -144,6 +144,27 @@
     .resa-subtab-btn.active, .fin-subtab-btn.active { background: var(--or); border-color: var(--or); color: #fff; }
     .resa-subpanel, .fin-subpanel { display: none; }
     .resa-subpanel.active, .fin-subpanel.active { display: block; }
+    /* COMPTE */
+    .ops-import p { font-size: 0.85rem; color: var(--gris); margin-bottom: 0.75rem; }
+    .ops-preview { margin-top: 0.75rem; font-size: 0.9rem; display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+    .ops-filters { display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: center; margin-bottom: 0.75rem; }
+    .ops-filters select { padding: 0.45rem 0.6rem; border: 1px solid var(--or-clair); border-radius: var(--radius); font-family: 'Jost', sans-serif; font-size: 0.88rem; background: var(--blanc); }
+    .ops-filters .resa-search { margin-left: auto; }
+    #opsTable td { padding: 0.5rem 0.55rem; vertical-align: top; font-size: 0.85rem; }
+    #opsTable th { padding: 0.6rem 0.55rem; font-size: 0.72rem; letter-spacing: 0.03em; }
+    #opsTable td.num { text-align: right; white-space: nowrap; font-weight: 500; }
+    #opsTable td.op-credit { color: #3B6D11; }
+    #opsTable td.op-debit  { color: #A32D2D; }
+    #opsTable .op-motif, #opsTable .op-bank { display: block; font-size: 0.75rem; color: var(--gris); }
+    #opsTable select { max-width: 13rem; padding: 0.25rem 0.35rem; border: 1px solid var(--or-clair); border-radius: 4px; font-family: 'Jost', sans-serif; font-size: 0.8rem; background: var(--blanc); }
+    #opsTable select.op-cat-empty { border-color: #EF9F27; }
+    #opsTable select.op-cat-auto { border-style: dashed; font-style: italic; }
+    #opsTable .op-cell { display: flex; gap: 4px; align-items: center; }
+    #opsTable .op-link { font-size: 0.8rem; }
+    #opsTable .op-suggest { font-size: 0.75rem; padding: 2px 8px; border-radius: 20px; border: 1px dashed var(--or); background: var(--blanc); color: var(--brun); cursor: pointer; font-family: 'Jost', sans-serif; margin-bottom: 4px; }
+    #opsTable .op-suggest:hover { background: var(--creme); }
+    #financesTable td.fin-paid { color: #3B6D11; }
+    #financesTable td.fin-partial { color: #a0611b; }
     .fin-placeholder { color: var(--gris); font-style: italic; padding: 2rem 0; }
     .resa-subpanel > .admin-form-wrap:first-child { margin-top: 0; }
 
@@ -649,11 +670,11 @@
             <tr>
               <th>Appartement</th><th>Arrivée</th><th>Départ</th><th>Locataire</th><th>Type</th><th>Origine</th>
               <th class="num">Montant</th><th class="num">Taxes de séjour</th><th class="num">Linge</th>
-              <th class="num">Total</th><th class="num">Acompte</th><th class="num">Reste</th><th>Actions</th>
+              <th class="num">Total</th><th class="num">Acompte</th><th class="num">Reste</th><th class="num" title="Somme des opérations du compte reliées à la location">Encaissé</th><th>Actions</th>
             </tr>
           </thead>
           <tbody id="financesTableBody">
-            <tr><td colspan="13" style="text-align:center;color:var(--gris);font-style:italic;padding:1.5rem;">Chargement…</td></tr>
+            <tr><td colspan="14" style="text-align:center;color:var(--gris);font-style:italic;padding:1.5rem;">Chargement…</td></tr>
           </tbody>
           <tfoot id="financesTableFoot"></tfoot>
         </table>
@@ -662,7 +683,35 @@
 
       <!-- ── Sous-onglet : compte (à construire) ── -->
       <div class="fin-subpanel" id="fin-compte">
-        <p class="fin-placeholder">Compte : à construire.</p>
+        <div class="admin-form-wrap ops-import" style="margin-top:0;">
+          <h4>Importer un relevé de compte</h4>
+          <p>Fichier CSV exporté depuis l'espace client de la banque. Les opérations déjà importées sont ignorées : un relevé peut chevaucher le précédent.</p>
+          <input type="file" id="opsFile" accept=".csv,text/csv">
+          <div id="opsPreview" class="ops-preview"></div>
+        </div>
+
+        <div class="stats-grid" id="opsSummary"></div>
+
+        <div class="ops-filters">
+          <select id="opsYear" aria-label="Année"></select>
+          <select id="opsCatFilter" aria-label="Catégorie"></select>
+          <select id="opsStateFilter" aria-label="État">
+            <option value="">Toutes les opérations</option>
+            <option value="aclasser">À classer ou à vérifier</option>
+            <option value="arapprocher">Virements reçus à rapprocher</option>
+          </select>
+          <input type="search" id="opsSearch" class="resa-search" placeholder="🔍 Rechercher…" aria-label="Rechercher dans les opérations">
+        </div>
+        <div style="overflow-x:auto;">
+          <table class="planning-table" id="opsTable">
+            <thead>
+              <tr><th>Date</th><th>Libellé</th><th>Catégorie</th><th>Location</th><th class="num">Montant</th><th></th></tr>
+            </thead>
+            <tbody id="opsTableBody">
+              <tr><td colspan="6" style="text-align:center;color:var(--gris);font-style:italic;padding:1.5rem;">Chargement…</td></tr>
+            </tbody>
+          </table>
+        </div>
       </div>
 
       <!-- ── Sous-onglet : tableau de bord (à construire) ── -->
@@ -692,7 +741,8 @@ import { subscribeAll, subscribePeriodesStore, isRangeFermee, linkArrivalDepartu
 import { addReservation, updateReservation, deleteReservation,
          addPeriodeFermee, deletePeriodeFermee,
          hashPassword, setFamilleHash, getProprietaire, setProprietaire,
-         newContratToken, createContrat, updateContrat, subscribeContrats }
+         newContratToken, createContrat, updateContrat, subscribeContrats,
+         subscribeOperations, importOperations, updateOperation, deleteOperation }
                                 from "../js/firebase-db.js";
 
 const FIREBASE_CONFIG = {
@@ -802,7 +852,15 @@ function startAdmin() {
     window._reservationsCache = sortReservations(resas);
     renderTable(resas);
     renderFinances();
+    renderCompte();
   });
+  subscribeOperations(ops => {
+    _operations = ops;
+    _opsLoaded = true;
+    renderCompte();
+    renderFinances();
+  });
+  initCompte();
   subscribePeriodesStore(renderFermeList);
   initAdminForm();
   initPeriodesFermees();
@@ -864,7 +922,7 @@ function renderFinances() {
     .sort((a, b) => (b.start || "").localeCompare(a.start || ""));
   if (_finEditId && !resas.some(r => r.id === _finEditId)) { _finEditId = null; _finDraft = null; }
   if (!resas.length) {
-    tbody.innerHTML = `<tr><td colspan="13" style="text-align:center;color:var(--gris);font-style:italic;padding:1.5rem;">Aucune réservation.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="14" style="text-align:center;color:var(--gris);font-style:italic;padding:1.5rem;">Aucune réservation.</td></tr>`;
     document.getElementById("financesTableFoot").innerHTML = "";
     return;
   }
@@ -884,6 +942,7 @@ function renderFinances() {
         <td class="num" data-fin-out="total">${euros(finTotal(f))}</td>
         <td class="num">${input("acompte", f.acompte)}</td>
         <td class="num" data-fin-out="reste">${euros(finReste(f))}</td>
+        ${encaisseCell(r, f)}
         <td class="fin-actions"><div style="display:flex;gap:6px;">
           <button onclick="saveFinances('${r.id}')" class="btn-action btn-confirm" title="Enregistrer">✓</button>
           <button onclick="cancelFinances()" class="btn-action btn-refuse" title="Annuler">✗</button>
@@ -893,12 +952,14 @@ function renderFinances() {
     if (!f) {
       return `<tr data-id="${r.id}" class="${cls}">${base}
         ${'<td class="num fin-empty">—</td>'.repeat(6)}
+        ${encaisseCell(r, null)}
         <td class="fin-actions"><button onclick="createFinances('${r.id}')" class="btn-action btn-edit" title="Créer">➕</button></td></tr>`;
     }
     return `<tr data-id="${r.id}" class="${cls}">${base}
       <td class="num">${euros(f.montant)}</td><td class="num">${euros(f.taxeSejour)}</td><td class="num">${euros(f.linge)}</td>
       <td class="num"><strong>${euros(finTotal(f))}</strong></td>
       <td class="num">${euros(f.acompte)}</td><td class="num">${euros(finReste(f))}</td>
+      ${encaisseCell(r, f)}
       <td class="fin-actions"><div style="display:flex;gap:6px;">
         <button onclick="editFinances('${r.id}')" class="btn-action btn-edit" title="Modifier">✎</button>
         <button onclick="deleteFinances('${r.id}')" class="btn-action btn-delete" title="Supprimer les montants">🗑</button>
@@ -907,6 +968,7 @@ function renderFinances() {
 
   // Sommes des montants enregistrés (hors réservations refusées)
   const sum = { montant: 0, taxeSejour: 0, linge: 0, acompte: 0, total: 0, reste: 0 };
+  const encaisseTotal = round2(resas.filter(r => r.statut !== "refusee").reduce((t, r) => t + encaisse(r.id), 0));
   resas.filter(r => r.finances && r.statut !== "refusee").forEach(r => {
     FIN_FIELDS.forEach(k => { sum[k] += r.finances[k] || 0; });
     sum.total += finTotal(r.finances); sum.reste += finReste(r.finances);
@@ -914,7 +976,7 @@ function renderFinances() {
   document.getElementById("financesTableFoot").innerHTML = `<tr>
     <td colspan="6">Total (hors refusées)</td>
     <td class="num">${euros(sum.montant)}</td><td class="num">${euros(sum.taxeSejour)}</td><td class="num">${euros(sum.linge)}</td>
-    <td class="num">${euros(sum.total)}</td><td class="num">${euros(sum.acompte)}</td><td class="num">${euros(sum.reste)}</td><td></td></tr>`;
+    <td class="num">${euros(sum.total)}</td><td class="num">${euros(sum.acompte)}</td><td class="num">${euros(sum.reste)}</td><td class="num">${euros(encaisseTotal)}</td><td></td></tr>`;
 
   if (_finEditId) {
     const row = tbody.querySelector(`tr[data-id="${_finEditId}"]`);
@@ -962,6 +1024,368 @@ window.deleteFinances = async id => {
   try { await updateReservation(id, { finances: deleteField() }); showToast("Montants supprimés."); }
   catch (e) { console.error(e); showToast("Erreur.", "error"); }
 };
+
+// ══════════════════════════════════════════════════
+//  COMPTE BANCAIRE
+//  Opérations importées des relevés CSV de la banque, collection `operations` :
+//  { date, dateCompta, compte, compteLibelle, libelle, libelleComplet,
+//    banqueCategorie, banqueSousCategorie, montant, categorie, categorieAuto,
+//    resaId, fichier, importedAt }
+//  `categorie` est une clé de OP_CATEGORIES (null = à classer) ; `categorieAuto`
+//  signale une catégorie proposée à l'import, pas encore confirmée. `resaId` relie
+//  un virement reçu à la réservation qu'il paie (acompte, solde…).
+// ══════════════════════════════════════════════════
+const OP_CATEGORIES = [
+  { id: "loyer",           label: "Loyers (locations)",            sens: "recette" },
+  { id: "apport",          label: "Apports des propriétaires",     sens: "recette" },
+  { id: "autre_recette",   label: "Autres recettes",               sens: "recette" },
+  { id: "energie",         label: "Énergie",                       sens: "depense" },
+  { id: "eau",             label: "Eau",                           sens: "depense" },
+  { id: "internet",        label: "Internet et téléphone",         sens: "depense" },
+  { id: "assurance",       label: "Assurance",                     sens: "depense" },
+  { id: "impots",          label: "Impôts et taxes",               sens: "depense" },
+  { id: "taxe_sejour",     label: "Taxe de séjour reversée",       sens: "depense" },
+  { id: "travaux",         label: "Travaux et entretien",          sens: "depense" },
+  { id: "equipement",      label: "Équipement et fournitures",     sens: "depense" },
+  { id: "menage",          label: "Ménage et linge",               sens: "depense" },
+  { id: "commissions",     label: "Commissions des plateformes",   sens: "depense" },
+  { id: "frais_bancaires", label: "Frais bancaires",               sens: "depense" },
+  { id: "autre_depense",   label: "Autres dépenses",               sens: "depense" },
+  { id: "interne",         label: "Mouvement interne (hors stats)", sens: "neutre" },
+];
+const OP_CAT = Object.fromEntries(OP_CATEGORIES.map(c => [c.id, c]));
+
+// Catégorie proposée à l'import d'après le libellé (dans l'ordre), puis d'après la catégorie de la banque
+const OP_RULES = [
+  { re: /\b(EDF|ENGIE|TOTALENERGIES|ENERCOOP|ANTARGAZ|BUTAGAZ|PRIMAGAZ)\b/, cat: "energie" },
+  { re: /\b(VEOLIA|SAUR|SUEZ)\b|REGIE DES EAUX/,                          cat: "eau" },
+  { re: /\b(ORANGE SA|SFR|BOUYGUES TELECOM|FREE MOBILE|FREE TELECOM)\b/,  cat: "internet" },
+  { re: /\b(MAIF|MACIF|MAAF|MATMUT|AXA|ALLIANZ|GROUPAMA|GMF|PACIFICA)\b|ASSURANCE/, cat: "assurance" },
+  { re: /\b(DGFIP|TRESOR PUBLIC)\b|IMPOT|TAXE FONCIERE/,                 cat: "impots" },
+  { re: /\b(VRBO|ABRITEL|HOMEAWAY|AIRBNB|BOOKING)\b/, credit: true,       cat: "loyer" },
+  { re: /\b(VRBO|ABRITEL|HOMEAWAY|AIRBNB|BOOKING)\b/, credit: false,      cat: "commissions" },
+  { re: /\bFRAIS\b|COTISATION|COMMISSION/, credit: false,                 cat: "frais_bancaires" },
+];
+const OP_BANK_RULES = [
+  { re: /ENERGIE/,              cat: "energie" },
+  { re: /\bEAU\b/,              cat: "eau" },
+  { re: /TELEPHONIE|INTERNET/,  cat: "internet" },
+  { re: /ASSURANCE/,            cat: "assurance" },
+  { re: /IMPOT|TAXE/,           cat: "impots" },
+  { re: /BRICOLAGE|AMEUBLEMENT|ELECTROMENAGER/, cat: "equipement" },
+  { re: /FRAIS BANCAIRES/,      cat: "frais_bancaires" },
+];
+
+let _operations = [];
+let _opsLoaded = false;     // pas d'import avant d'avoir reçu les opérations existantes (doublons)
+let _opsPending = null;     // { fichier, nouvelles, total, dejaLa, du, au } en attente de confirmation
+
+const normTxt = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase();
+const opMotif = op => (op.libelleComplet || "").match(/MOTIF:\s*(.*?)(?=\s+(?:REF|CHEZ|PROVENANCE|DATE|MANDAT|ID):|$)/)?.[1]?.trim() || "";
+const isCredit = op => op.montant > 0;
+
+// Somme encaissée sur le compte pour une réservation (opérations reliées)
+const encaisse = resaId => round2(_operations.filter(o => o.resaId === resaId).reduce((t, o) => t + (o.montant || 0), 0));
+function encaisseCell(r, f) {
+  const e = encaisse(r.id);
+  if (!e) return `<td class="num fin-empty">—</td>`;
+  const total = f ? finTotal(f) : 0;
+  const cls = total && e >= total - 0.01 ? "fin-paid" : "fin-partial";
+  return `<td class="num ${cls}">${euros(e)}</td>`;
+}
+
+// ── Lecture du relevé CSV ──
+function decodeCsv(buf) {
+  try { return new TextDecoder("utf-8", { fatal: true }).decode(buf); }
+  catch { return new TextDecoder("windows-1252").decode(buf); }
+}
+const frDate = s => { const m = String(s || "").trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/); return m ? `${m[3]}-${m[2]}-${m[1]}` : ""; };
+const frAmount = s => parseFloat(String(s || "").replace(/[\s ]/g, "").replace(",", "."));
+
+// Le fichier de la banque n'utilise pas de guillemets ; l'en-tête finit par un « ; » de trop.
+// Par prudence, une ligne coupée en deux est recollée jusqu'au nombre de colonnes de l'en-tête.
+function parseReleve(text) {
+  const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/);
+  const header = (lines.shift() || "").split(";").map(h => normTxt(h).trim());
+  while (header.length && !header[header.length - 1]) header.pop();
+  const col = name => header.indexOf(normTxt(name));
+  const c = {
+    date: col("Date transaction"), compta: col("Date comptabilisation"), compte: col("Num Compte"),
+    compteLib: col("Libellé Compte"), libelle: col("Libellé opération"), complet: col("Libellé complet"),
+    cat: col("Catégorie"), sousCat: col("Sous-Catégorie"), montant: col("Montant"),
+  };
+  if (c.date < 0 || c.libelle < 0 || c.montant < 0) throw new Error("Colonnes non reconnues : ce n'est pas un relevé au format attendu.");
+  const nSep = header.length - 1;
+  const rows = [];
+  let buf = "";
+  for (const line of lines) {
+    if (!buf && !line.trim()) continue;
+    buf += (buf ? " " : "") + line;
+    if ((buf.match(/;/g) || []).length >= nSep) { rows.push(buf.split(";")); buf = ""; }
+  }
+  const get = (row, i) => (i >= 0 ? (row[i] || "").replace(/\s+/g, " ").trim() : "");
+  return rows.map(row => ({
+    date: frDate(get(row, c.date)),
+    dateCompta: frDate(get(row, c.compta)),
+    compte: get(row, c.compte),
+    compteLibelle: get(row, c.compteLib),
+    libelle: get(row, c.libelle),
+    libelleComplet: get(row, c.complet) || get(row, c.libelle),
+    banqueCategorie: get(row, c.cat),
+    banqueSousCategorie: get(row, c.sousCat),
+    montant: round2(frAmount(get(row, c.montant))),
+  })).filter(o => o.date && !isNaN(o.montant));
+}
+
+// Identifiant stable : empreinte de l'opération, numérotée si plusieurs lignes du relevé sont identiques
+async function opId(op, n) {
+  const key = [op.compte, op.date, op.montant, op.libelleComplet, n].join("|");
+  const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key));
+  return [...new Uint8Array(h)].slice(0, 16).map(b => b.toString(16).padStart(2, "0")).join("");
+}
+
+// ── Rapprochement avec les locations ──
+const DAY_MS = 86400000;
+function matchScore(op, r) {
+  const txt = normTxt(op.libelleComplet || op.libelle);
+  let s = 0;
+  const words = normTxt(r.nom || r.tenant).split(/[^A-Z]+/).filter(w => w.length >= 3);
+  if (words.some(w => new RegExp(`\\b${w}\\b`).test(txt))) s += 3;
+  const f = r.finances;
+  if (f && [f.acompte, finReste(f), finTotal(f), f.montant].some(a => a > 0 && Math.abs(a - op.montant) < 0.01)) s += 2;
+  if (r.origine === "abritel" && /\b(VRBO|ABRITEL|HOMEAWAY)\b/.test(txt)) s += 2;
+  if (r.origine === "leboncoin" && /LEBONCOIN|ADEVINTA/.test(txt)) s += 2;
+  return s;
+}
+// Locations auxquelles un virement reçu peut se rapporter : de 6 mois avant l'arrivée à 2 mois après le départ
+function resaCandidates(op) {
+  const t = new Date(op.date).getTime();
+  return (window._reservationsCache || [])
+    .filter(r => isLocataire(r) && r.statut !== "refusee" && r.start && r.end
+              && t >= new Date(r.start).getTime() - 183 * DAY_MS && t <= new Date(r.end).getTime() + 62 * DAY_MS)
+    .map(r => ({ r, score: matchScore(op, r), dist: Math.abs(new Date(r.start).getTime() - t) }))
+    .sort((a, b) => b.score - a.score || a.dist - b.dist);
+}
+function bestSuggestion(op) {
+  if (!isCredit(op) || op.resaId || (op.categorie && op.categorie !== "loyer")) return null;
+  const best = resaCandidates(op)[0];
+  return best && best.score >= 2 ? best.r : null;
+}
+
+// Catégorie proposée : libellé, puis catégorie déjà choisie pour une opération au libellé
+// semblable, puis catégorie de la banque ; un virement reconnu comme une location devient un loyer.
+const libelleKey = s => normTxt(s).replace(/\d+/g, "").replace(/\s+/g, " ").trim();
+function guessCategorie(op, learned) {
+  const txt = normTxt(op.libelleComplet || op.libelle);
+  for (const rule of OP_RULES) {
+    if (rule.credit !== undefined && rule.credit !== isCredit(op)) continue;
+    if (rule.re.test(txt)) return rule.cat;
+  }
+  const known = learned.get(libelleKey(op.libelle));
+  if (known && OP_CAT[known] && (OP_CAT[known].sens === "recette") === isCredit(op)) return known;
+  if (isCredit(op) && resaCandidates(op).some(c => c.score >= 3)) return "loyer";
+  const bank = normTxt(op.banqueCategorie + " " + op.banqueSousCategorie);
+  for (const rule of OP_BANK_RULES) if (rule.re.test(bank)) return rule.cat;
+  return null;
+}
+
+// ── Import ──
+async function prepareImport(file) {
+  const ops = parseReleve(decodeCsv(await file.arrayBuffer()));
+  if (!ops.length) throw new Error("Aucune opération trouvée dans ce fichier.");
+  const existing = new Set(_operations.map(o => o.id));
+  const learned = new Map(_operations.filter(o => o.categorie && !o.categorieAuto).map(o => [libelleKey(o.libelle), o.categorie]));
+  const seen = new Map();
+  const nouvelles = [];
+  for (const op of ops) {
+    const base = [op.compte, op.date, op.montant, op.libelleComplet].join("|");
+    const n = seen.get(base) || 0;
+    seen.set(base, n + 1);
+    const id = await opId(op, n);
+    if (existing.has(id)) continue;
+    const categorie = guessCategorie(op, learned);
+    nouvelles.push({ id, ...op, categorie, categorieAuto: !!categorie, resaId: null,
+                     fichier: file.name, importedAt: new Date().toISOString() });
+  }
+  const dates = ops.map(o => o.date).sort();
+  return { fichier: file.name, nouvelles, total: ops.length, dejaLa: ops.length - nouvelles.length, du: dates[0], au: dates[dates.length - 1] };
+}
+
+function renderOpsPreview(msg) {
+  const el = document.getElementById("opsPreview");
+  if (msg) { el.innerHTML = msg; return; }
+  const p = _opsPending;
+  if (!p) { el.innerHTML = ""; return; }
+  const info = `<span><strong>${p.total}</strong> opérations du ${fmt(p.du)} au ${fmt(p.au)} : <strong>${p.nouvelles.length}</strong> nouvelle${p.nouvelles.length > 1 ? "s" : ""}${p.dejaLa ? `, ${p.dejaLa} déjà importée${p.dejaLa > 1 ? "s" : ""}` : ""}.</span>`;
+  el.innerHTML = info + (p.nouvelles.length
+    ? `<button type="button" class="btn btn--or" id="opsImportGo">Importer</button>
+       <button type="button" class="btn btn--outline" id="opsImportCancel">Annuler</button>`
+    : `<button type="button" class="btn btn--outline" id="opsImportCancel">Fermer</button>`);
+  document.getElementById("opsImportGo")?.addEventListener("click", async e => {
+    e.target.disabled = true;
+    try {
+      await importOperations(_opsPending.nouvelles);
+      const n = _opsPending.nouvelles.length;
+      const years = _opsPending.nouvelles.map(o => o.date.slice(0, 4)).sort();
+      document.getElementById("opsYear").value = years[years.length - 1];
+      _opsPending = null;
+      document.getElementById("opsFile").value = "";
+      renderOpsPreview();
+      showToast(`${n} opération${n > 1 ? "s" : ""} importée${n > 1 ? "s" : ""}.`, "success");
+    } catch (err) {
+      console.error(err);
+      e.target.disabled = false;
+      showToast("Erreur pendant l'import.", "error");
+    }
+  });
+  document.getElementById("opsImportCancel")?.addEventListener("click", () => {
+    _opsPending = null;
+    document.getElementById("opsFile").value = "";
+    renderOpsPreview();
+  });
+}
+
+// ── Affichage ──
+function catSelect(op) {
+  const opt = c => `<option value="${c.id}"${op.categorie === c.id ? " selected" : ""}>${c.label}</option>`;
+  const group = (label, sens) => `<optgroup label="${label}">${OP_CATEGORIES.filter(c => c.sens === sens).map(opt).join("")}</optgroup>`;
+  const cls = !op.categorie ? "op-cat-empty" : op.categorieAuto ? "op-cat-auto" : "";
+  const title = op.categorieAuto ? ' title="Catégorie proposée automatiquement : ✓ pour la confirmer"' : "";
+  return `<div class="op-cell"><select data-op-cat="${op.id}" class="${cls}"${title}>
+      <option value="">— À classer —</option>${group("Recettes", "recette")}${group("Dépenses", "depense")}${group("Autre", "neutre")}
+    </select>${op.categorieAuto ? `<button class="btn-action btn-confirm" data-op-confirm="${op.id}" title="Confirmer la catégorie">✓</button>` : ""}</div>`;
+}
+
+function resaLabel(r) {
+  return `${escHtml(r.nom || r.tenant || "—")} · ${APT_LABELS[r.apt] || r.apt} · ${fmt(r.start)}`;
+}
+
+function linkCell(op) {
+  if (op.resaId) {
+    const r = (window._reservationsCache || []).find(x => x.id === op.resaId);
+    return `<div class="op-cell"><span class="op-link">🔗 ${r ? resaLabel(r) : "Réservation supprimée"}</span>
+      <button class="btn-action btn-refuse" data-op-unlink="${op.id}" title="Défaire le rapprochement">✗</button></div>`;
+  }
+  if (!isCredit(op) || (op.categorie && op.categorie !== "loyer")) return "";
+  const sugg = bestSuggestion(op);
+  const cands = resaCandidates(op);
+  return `${sugg ? `<button class="op-suggest" data-op-link="${op.id}" data-resa="${sugg.id}" title="Relier à cette location">↔ ${resaLabel(sugg)}</button>` : ""}
+    <select data-op-resa="${op.id}"><option value="">Relier à une location…</option>
+      ${cands.map(c => `<option value="${c.r.id}">${resaLabel(c.r)}</option>`).join("")}</select>`;
+}
+
+const opsYearOf = op => (op.date || "").slice(0, 4);
+const aClasser = op => !op.categorie || op.categorieAuto;
+const aRapprocher = op => isCredit(op) && !op.resaId && (!op.categorie || op.categorie === "loyer");
+
+function renderCompte() {
+  const tbody = document.getElementById("opsTableBody");
+  if (!tbody || !_opsLoaded) return;
+
+  // Listes des filtres (années présentes, catégories)
+  const yearSel = document.getElementById("opsYear");
+  const years = [...new Set(_operations.map(opsYearOf))].sort().reverse();
+  const curYear = yearSel.value || years[0] || "";
+  yearSel.innerHTML = `<option value="all">Toutes les années</option>` + years.map(y => `<option value="${y}">${y}</option>`).join("");
+  yearSel.value = years.includes(curYear) || curYear === "all" ? curYear : (years[0] || "all");
+  const catSel = document.getElementById("opsCatFilter");
+  if (!catSel.options.length) {
+    catSel.innerHTML = `<option value="">Toutes les catégories</option><option value="none">À classer</option>`
+      + OP_CATEGORIES.map(c => `<option value="${c.id}">${c.label}</option>`).join("");
+  }
+
+  const year = yearSel.value;
+  const inYear = _operations.filter(o => year === "all" || opsYearOf(o) === year);
+
+  // Synthèse de la période (mouvements internes exclus)
+  const counted = inYear.filter(o => o.categorie !== "interne");
+  const recettes = round2(counted.filter(isCredit).reduce((t, o) => t + o.montant, 0));
+  const depenses = round2(counted.filter(o => !isCredit(o)).reduce((t, o) => t + o.montant, 0));
+  const card = (num, label) => `<div class="stat-card"><div class="stat-card__num" style="font-size:1.5rem;">${num}</div><div class="stat-card__label">${label}</div></div>`;
+  document.getElementById("opsSummary").innerHTML = _operations.length
+    ? card(euros(recettes), "Recettes") + card(euros(-depenses), "Dépenses") + card(euros(round2(recettes + depenses)), "Solde des mouvements")
+      + card(inYear.filter(aClasser).length, "À classer / vérifier") + card(inYear.filter(aRapprocher).length, "Virements à rapprocher")
+    : "";
+
+  const cat = catSel.value;
+  const state = document.getElementById("opsStateFilter").value;
+  const q = normTxt(document.getElementById("opsSearch").value.trim());
+  const list = inYear
+    .filter(o => !cat || (cat === "none" ? !o.categorie : o.categorie === cat))
+    .filter(o => !state || (state === "aclasser" ? aClasser(o) : aRapprocher(o)))
+    .filter(o => !q || normTxt(`${o.libelleComplet} ${o.banqueCategorie} ${o.banqueSousCategorie} ${o.montant}`).includes(q))
+    .sort((a, b) => b.date.localeCompare(a.date) || b.montant - a.montant);
+
+  if (!list.length) {
+    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--gris);font-style:italic;padding:1.5rem;">${_operations.length ? "Aucune opération pour ces critères." : "Aucune opération importée : choisissez un relevé CSV ci-dessus."}</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = list.map(op => {
+    const motif = opMotif(op);
+    const bank = [op.banqueCategorie, op.banqueSousCategorie].filter(Boolean).join(" › ");
+    return `<tr>
+      <td style="white-space:nowrap;">${fmt(op.date)}</td>
+      <td title="${escHtml(op.libelleComplet)}">${escHtml(op.libelle)}
+        ${motif ? `<span class="op-motif">${escHtml(motif)}</span>` : ""}
+        ${bank ? `<span class="op-bank">Banque : ${escHtml(bank)}</span>` : ""}</td>
+      <td>${catSelect(op)}</td>
+      <td>${linkCell(op)}</td>
+      <td class="num ${isCredit(op) ? "op-credit" : "op-debit"}">${euros(op.montant)}</td>
+      <td><button class="btn-action btn-delete" data-op-del="${op.id}" title="Supprimer l'opération">🗑</button></td>
+    </tr>`;
+  }).join("");
+}
+
+// Relie un virement à une location ; un virement sans catégorie devient un loyer
+async function linkOperation(id, resaId) {
+  const op = _operations.find(o => o.id === id);
+  const data = { resaId };
+  if (op && (!op.categorie || op.categorieAuto)) { data.categorie = "loyer"; data.categorieAuto = false; }
+  try { await updateOperation(id, data); showToast("Virement relié à la location.", "success"); }
+  catch (e) { console.error(e); showToast("Erreur.", "error"); }
+}
+
+function initCompte() {
+  document.getElementById("opsFile").addEventListener("change", async e => {
+    const file = e.target.files[0];
+    _opsPending = null;
+    if (!file) { renderOpsPreview(); return; }
+    if (!_opsLoaded) { renderOpsPreview("Chargement des opérations existantes… réessayez dans un instant."); e.target.value = ""; return; }
+    try { _opsPending = await prepareImport(file); renderOpsPreview(); }
+    catch (err) { console.error(err); renderOpsPreview(`<span style="color:#A32D2D;">${escHtml(err.message)}</span>`); }
+  });
+  ["opsYear", "opsCatFilter", "opsStateFilter"].forEach(id => document.getElementById(id).addEventListener("change", renderCompte));
+  document.getElementById("opsSearch").addEventListener("input", renderCompte);
+
+  const tbody = document.getElementById("opsTableBody");
+  tbody.addEventListener("change", async e => {
+    const t = e.target;
+    try {
+      if (t.dataset.opCat) {
+        const data = { categorie: t.value || null, categorieAuto: false };
+        // Une opération qui n'est plus un loyer ne reste pas reliée à une location
+        if (t.value && t.value !== "loyer") data.resaId = null;
+        await updateOperation(t.dataset.opCat, data);
+      } else if (t.dataset.opResa && t.value) {
+        await linkOperation(t.dataset.opResa, t.value);
+      }
+    } catch (err) { console.error(err); showToast("Erreur d'enregistrement.", "error"); }
+  });
+  tbody.addEventListener("click", async e => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    try {
+      if (b.dataset.opConfirm) await updateOperation(b.dataset.opConfirm, { categorieAuto: false });
+      else if (b.dataset.opLink) await linkOperation(b.dataset.opLink, b.dataset.resa);
+      else if (b.dataset.opUnlink) await updateOperation(b.dataset.opUnlink, { resaId: null });
+      else if (b.dataset.opDel) {
+        if (!confirm("Supprimer cette opération ? Elle reviendra si le relevé est importé à nouveau.")) return;
+        await deleteOperation(b.dataset.opDel);
+        showToast("Opération supprimée.");
+      }
+    } catch (err) { console.error(err); showToast("Erreur.", "error"); }
+  });
+}
 
 // ══════════════════════════════════════════════════
 //  TABLE DES RÉSERVATIONS
