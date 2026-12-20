@@ -135,15 +135,16 @@
     .admin-panel   { display: none; }
     .admin-panel.active { display: block; }
     .resa-subtabs { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1.75rem; }
-    .resa-subtab-btn {
+    .resa-subtab-btn, .fin-subtab-btn {
       padding: 0.45rem 1rem; border: 1px solid var(--or-clair); border-radius: 20px;
       background: var(--blanc); font-family: 'Jost', sans-serif; font-size: 0.85rem;
       color: var(--gris); cursor: pointer; transition: color 0.2s, background 0.2s, border-color 0.2s;
     }
-    .resa-subtab-btn:hover { color: var(--brun); border-color: var(--or); }
-    .resa-subtab-btn.active { background: var(--or); border-color: var(--or); color: #fff; }
-    .resa-subpanel { display: none; }
-    .resa-subpanel.active { display: block; }
+    .resa-subtab-btn:hover, .fin-subtab-btn:hover { color: var(--brun); border-color: var(--or); }
+    .resa-subtab-btn.active, .fin-subtab-btn.active { background: var(--or); border-color: var(--or); color: #fff; }
+    .resa-subpanel, .fin-subpanel { display: none; }
+    .resa-subpanel.active, .fin-subpanel.active { display: block; }
+    .fin-placeholder { color: var(--gris); font-style: italic; padding: 2rem 0; }
     .resa-subpanel > .admin-form-wrap:first-child { margin-top: 0; }
 
     /* STATS */
@@ -634,6 +635,14 @@
 
     <!-- ══ ONGLET 3 : FINANCES ══ -->
     <div class="admin-panel" id="panel-finances">
+      <div class="resa-subtabs">
+        <button type="button" class="fin-subtab-btn active" data-sub="locations">🏠 Locations</button>
+        <button type="button" class="fin-subtab-btn" data-sub="compte">🏦 Compte</button>
+        <button type="button" class="fin-subtab-btn" data-sub="tableau">📈 Tableau de bord</button>
+      </div>
+
+      <!-- ── Sous-onglet : montants de chaque location ── -->
+      <div class="fin-subpanel active" id="fin-locations">
       <div style="overflow-x:auto;">
         <table class="planning-table" id="financesTable">
           <thead>
@@ -649,7 +658,18 @@
           <tfoot id="financesTableFoot"></tfoot>
         </table>
       </div>
-    </div>
+      </div><!-- /fin-locations -->
+
+      <!-- ── Sous-onglet : compte (à construire) ── -->
+      <div class="fin-subpanel" id="fin-compte">
+        <p class="fin-placeholder">Compte : à construire.</p>
+      </div>
+
+      <!-- ── Sous-onglet : tableau de bord (à construire) ── -->
+      <div class="fin-subpanel" id="fin-tableau">
+        <p class="fin-placeholder">Tableau de bord : à construire.</p>
+      </div>
+    </div><!-- /panel-finances -->
 
   </div><!-- /admin-content -->
 </div><!-- /adminApp -->
@@ -753,6 +773,14 @@ function placeAdminForm() {
 document.querySelectorAll(".resa-subtab-btn").forEach(btn =>
   btn.addEventListener("click", () => showResaSub(btn.dataset.sub)));
 placeAdminForm();
+
+// ── SOUS-ONGLETS DES FINANCES ──
+document.querySelectorAll(".fin-subtab-btn").forEach(btn =>
+  btn.addEventListener("click", () => {
+    const sub = btn.dataset.sub;
+    document.querySelectorAll(".fin-subtab-btn").forEach(b => b.classList.toggle("active", b === btn));
+    document.querySelectorAll(".fin-subpanel").forEach(p => p.classList.toggle("active", p.id === "fin-" + sub));
+  }));
 
 // ── TOAST ──
 function showToast(msg, type = "") {
