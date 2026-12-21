@@ -252,6 +252,8 @@
     .fin-scroll { overflow: auto; max-height: calc(100vh - 5rem); }
     .fin-scroll .planning-table { margin-top: 0; }
     #financesTable thead th, #opsTable thead th { position: sticky; top: 0; z-index: 2; }
+    /* Avec border-collapse, la bordure ne suit pas une cellule figée : on la double par une ombre. */
+    #financesTable tfoot td { position: sticky; bottom: 0; z-index: 2; box-shadow: inset 0 2px 0 var(--or-clair); }
     #financesTable td.num, #financesTable th.num { text-align: right; white-space: nowrap; }
     #financesTable td { padding: 0.55rem 0.55rem; }
     #financesTable th { padding: 0.6rem 0.55rem; font-size: 0.72rem; letter-spacing: 0.03em; }
