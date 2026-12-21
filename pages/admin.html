@@ -243,7 +243,7 @@
     /* style.css met overflow-x: hidden sur html et body, ce qui fait de body un conteneur
        de défilement et empêche position: sticky de suivre le défilement de la page. */
     html, body { overflow-x: clip; }
-    /* Sous-onglets toujours visibles ; le tableau des locations défile dans son cadre,
+    /* Sous-onglets toujours visibles ; les tableaux des locations et des opérations défilent dans leur cadre,
        sous eux, avec son entête figé. */
     #panel-finances > .resa-subtabs {
       position: sticky; top: 0; z-index: 20;
@@ -251,7 +251,7 @@
     }
     .fin-scroll { overflow: auto; max-height: calc(100vh - 5rem); }
     .fin-scroll .planning-table { margin-top: 0; }
-    #financesTable thead th { position: sticky; top: 0; z-index: 2; }
+    #financesTable thead th, #opsTable thead th { position: sticky; top: 0; z-index: 2; }
     #financesTable td.num, #financesTable th.num { text-align: right; white-space: nowrap; }
     #financesTable td { padding: 0.55rem 0.55rem; }
     #financesTable th { padding: 0.6rem 0.55rem; font-size: 0.72rem; letter-spacing: 0.03em; }
@@ -714,7 +714,7 @@
           </select>
           <input type="search" id="opsSearch" class="resa-search" placeholder="🔍 Rechercher…" aria-label="Rechercher dans les opérations">
         </div>
-        <div style="overflow-x:auto;">
+        <div class="fin-scroll">
           <table class="planning-table" id="opsTable">
             <thead>
               <tr><th>Date</th><th>Libellé</th><th>Catégorie</th><th>Location</th><th class="num">Montant</th><th></th></tr>
