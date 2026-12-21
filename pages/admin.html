@@ -942,7 +942,8 @@ function finDefaults(r) {
 }
 
 function readFinInputs() {
-  const row = document.querySelector(`#financesTableBody tr[data-id="${_finEditId}"]`);
+  // Ligne pas encore passée en saisie (juste après ✎ ou ➕) : on garde les valeurs préparées
+  const row = document.querySelector(`#financesTableBody tr.fin-editing[data-id="${_finEditId}"]`);
   if (!row) return _finDraft;
   const f = {};
   FIN_FIELDS.forEach(k => {
