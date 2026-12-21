@@ -735,7 +735,7 @@
         <div class="fin-scroll">
           <table class="planning-table" id="opsTable">
             <thead>
-              <tr><th>Date</th><th>Libellé</th><th>Catégorie</th><th>Location</th><th class="num">Montant</th><th></th></tr>
+              <tr><th class="sortable" data-sort="date">Date</th><th>Libellé</th><th class="sortable" data-sort="categorie">Catégorie</th><th class="sortable" data-sort="location">Location</th><th class="num sortable" data-sort="montant">Montant</th><th></th></tr>
             </thead>
             <tbody id="opsTableBody">
               <tr><td colspan="6" style="text-align:center;color:var(--gris);font-style:italic;padding:1.5rem;">Chargement…</td></tr>
@@ -1352,6 +1352,25 @@ const opsYearOf = op => (op.date || "").slice(0, 4);
 const aClasser = op => !op.categorie || op.categorieAuto;
 const aRapprocher = op => isCredit(op) && !op.resaId && (!op.categorie || op.categorie === "loyer");
 
+// Tri du tableau du compte par clic sur l'en-tête : croissant, puis décroissant, puis ordre par défaut (date décroissante)
+let _opsSort = null;   // { key, dir: 1 | -1 }
+const opsCollator = new Intl.Collator("fr", { sensitivity: "base", numeric: true });
+const OPS_SORT_VALUE = {
+  date:      op => op.date || "",
+  categorie: op => OP_CAT[op.categorie]?.label || "",
+  location:  op => op.resaId ? ((window._reservationsCache || []).find(r => r.id === op.resaId)?.start || "") : "",
+  montant:   op => op.montant || 0,
+};
+const opsDefaultOrder = (a, b) => b.date.localeCompare(a.date) || b.montant - a.montant;
+function opsCompare(a, b) {
+  if (!_opsSort) return opsDefaultOrder(a, b);
+  const val = OPS_SORT_VALUE[_opsSort.key];
+  const va = val(a), vb = val(b);
+  if (typeof va === "number") return (va - vb) * _opsSort.dir || opsDefaultOrder(a, b);
+  if (!va !== !vb) return va ? -1 : 1;              // valeurs vides toujours en fin de liste
+  return opsCollator.compare(va, vb) * _opsSort.dir || opsDefaultOrder(a, b);
+}
+
 function renderCompte() {
   const tbody = document.getElementById("opsTableBody");
   if (!tbody || !_opsLoaded) return;
@@ -1388,7 +1407,11 @@ function renderCompte() {
     .filter(o => !cat || (cat === "none" ? !o.categorie : o.categorie === cat))
     .filter(o => !state || (state === "aclasser" ? aClasser(o) : aRapprocher(o)))
     .filter(o => !q || normTxt(`${o.libelleComplet} ${o.banqueCategorie} ${o.banqueSousCategorie} ${o.montant}`).includes(q))
-    .sort((a, b) => b.date.localeCompare(a.date) || b.montant - a.montant);
+    .sort(opsCompare);
+  document.querySelectorAll("#opsTable th.sortable").forEach(th => {
+    th.classList.toggle("asc",  _opsSort?.key === th.dataset.sort && _opsSort.dir === 1);
+    th.classList.toggle("desc", _opsSort?.key === th.dataset.sort && _opsSort.dir === -1);
+  });
 
   if (!list.length) {
     tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--gris);font-style:italic;padding:1.5rem;">${_operations.length ? "Aucune opération pour ces critères." : "Aucune opération importée : choisissez un relevé CSV ci-dessus."}</td></tr>`;
@@ -1430,6 +1453,13 @@ function initCompte() {
   });
   ["opsYear", "opsCatFilter", "opsStateFilter"].forEach(id => document.getElementById(id).addEventListener("change", renderCompte));
   document.getElementById("opsSearch").addEventListener("input", renderCompte);
+  document.querySelectorAll("#opsTable th.sortable").forEach(th => th.addEventListener("click", () => {
+    const key = th.dataset.sort;
+    if (_opsSort?.key !== key)  _opsSort = { key, dir: 1 };
+    else if (_opsSort.dir === 1) _opsSort = { key, dir: -1 };
+    else                         _opsSort = null;
+    renderCompte();
+  }));
 
   const tbody = document.getElementById("opsTableBody");
   tbody.addEventListener("change", async e => {
