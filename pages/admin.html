@@ -738,6 +738,9 @@
 
       <!-- ── Sous-onglet : tableau de bord (à construire) ── -->
       <div class="fin-subpanel" id="fin-tableau">
+        <div class="ops-filters">
+          <select id="dashYear" aria-label="Année d'arrivée"></select>
+        </div>
         <p class="fin-placeholder">Tableau de bord : à construire.</p>
       </div>
     </div><!-- /panel-finances -->
@@ -956,6 +959,17 @@ function readFinInputs() {
   return f;
 }
 
+// Remplit un sélecteur d'année avec les années d'arrivée des réservations et renvoie l'année choisie :
+// par défaut l'année en cours, sinon la plus récente ; le choix fait est conservé.
+function fillYearSelect(sel, resas) {
+  const years = [...new Set(resas.map(r => (r.start || "").slice(0, 4)).filter(Boolean))].sort().reverse();
+  const thisYear = String(new Date().getFullYear());
+  const cur = sel.value || (years.includes(thisYear) ? thisYear : years[0]) || "all";
+  sel.innerHTML = years.map(y => `<option value="${y}">${y}</option>`).join("") + `<option value="all">Toutes les années</option>`;
+  sel.value = years.includes(cur) || cur === "all" ? cur : (years[0] || "all");
+  return sel.value;
+}
+
 function renderFinances() {
   const tbody = document.getElementById("financesTableBody");
   if (!tbody) return;
@@ -963,14 +977,8 @@ function renderFinances() {
   const all = [...(window._reservationsCache || [])]
     .sort((a, b) => (b.start || "").localeCompare(a.start || ""));
 
-  // Sélecteur d'année (année d'arrivée) : par défaut l'année en cours, sinon la plus récente
-  const yearSel = document.getElementById("finYear");
-  const years = [...new Set(all.map(r => (r.start || "").slice(0, 4)).filter(Boolean))].sort().reverse();
-  const thisYear = String(new Date().getFullYear());
-  const curYear = yearSel.value || (years.includes(thisYear) ? thisYear : years[0]) || "all";
-  yearSel.innerHTML = years.map(y => `<option value="${y}">${y}</option>`).join("") + `<option value="all">Toutes les années</option>`;
-  yearSel.value = years.includes(curYear) || curYear === "all" ? curYear : (years[0] || "all");
-  const year = yearSel.value;
+  fillYearSelect(document.getElementById("dashYear"), all);
+  const year = fillYearSelect(document.getElementById("finYear"), all);
   const resas = all.filter(r => year === "all" || (r.start || "").startsWith(year));
 
   if (_finEditId && !resas.some(r => r.id === _finEditId)) { _finEditId = null; _finDraft = null; }
@@ -1027,8 +1035,10 @@ function renderFinances() {
     FIN_FIELDS.forEach(k => { sum[k] += r.finances[k] || 0; });
     sum.total += finTotal(r.finances); sum.reste += finReste(r.finances);
   });
+  // Locations payantes affichées : ni séjours famille ou amis, ni réservations refusées
+  const nbLoc = resas.filter(r => isLocataire(r) && r.statut !== "refusee").length;
   document.getElementById("financesTableFoot").innerHTML = `<tr>
-    <td colspan="6">Total (hors refusées)</td>
+    <td colspan="6">Total (hors refusées) · ${nbLoc} location${nbLoc > 1 ? "s" : ""}</td>
     <td class="num">${euros(sum.montant)}</td><td class="num">${euros(sum.taxeSejour)}</td><td class="num">${euros(sum.linge)}</td>
     <td class="num">${euros(sum.total)}</td><td class="num">${euros(sum.acompte)}</td><td class="num">${euros(sum.versement)}</td><td class="num">${euros(sum.reste)}</td><td class="num">${euros(encaisseTotal)}</td><td></td></tr>`;
 
