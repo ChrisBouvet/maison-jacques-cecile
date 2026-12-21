@@ -683,6 +683,9 @@
 
       <!-- ── Sous-onglet : montants de chaque location ── -->
       <div class="fin-subpanel active" id="fin-locations">
+      <div class="ops-filters">
+        <select id="finYear" aria-label="Année d'arrivée"></select>
+      </div>
       <div class="fin-scroll">
         <table class="planning-table" id="financesTable">
           <thead>
@@ -957,11 +960,22 @@ function renderFinances() {
   const tbody = document.getElementById("financesTableBody");
   if (!tbody) return;
   if (_finEditId) _finDraft = readFinInputs();
-  const resas = [...(window._reservationsCache || [])]
+  const all = [...(window._reservationsCache || [])]
     .sort((a, b) => (b.start || "").localeCompare(a.start || ""));
+
+  // Sélecteur d'année (année d'arrivée) : par défaut l'année en cours, sinon la plus récente
+  const yearSel = document.getElementById("finYear");
+  const years = [...new Set(all.map(r => (r.start || "").slice(0, 4)).filter(Boolean))].sort().reverse();
+  const thisYear = String(new Date().getFullYear());
+  const curYear = yearSel.value || (years.includes(thisYear) ? thisYear : years[0]) || "all";
+  yearSel.innerHTML = years.map(y => `<option value="${y}">${y}</option>`).join("") + `<option value="all">Toutes les années</option>`;
+  yearSel.value = years.includes(curYear) || curYear === "all" ? curYear : (years[0] || "all");
+  const year = yearSel.value;
+  const resas = all.filter(r => year === "all" || (r.start || "").startsWith(year));
+
   if (_finEditId && !resas.some(r => r.id === _finEditId)) { _finEditId = null; _finDraft = null; }
   if (!resas.length) {
-    tbody.innerHTML = `<tr><td colspan="15" style="text-align:center;color:var(--gris);font-style:italic;padding:1.5rem;">Aucune réservation.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="15" style="text-align:center;color:var(--gris);font-style:italic;padding:1.5rem;">Aucune réservation${year === "all" ? "" : " pour " + year}.</td></tr>`;
     document.getElementById("financesTableFoot").innerHTML = "";
     return;
   }
@@ -1033,6 +1047,8 @@ function renderFinances() {
     });
   }
 }
+
+document.getElementById("finYear").addEventListener("change", renderFinances);
 
 function startFinEdit(id, values) {
   _finEditId = id;
