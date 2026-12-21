@@ -258,8 +258,10 @@
     /* Avec border-collapse, la bordure ne suit pas une cellule figée : on la double par une ombre. */
     #financesTable tfoot td { position: sticky; bottom: 0; z-index: 2; box-shadow: inset 0 2px 0 var(--or-clair); }
     #financesTable td.num, #financesTable th.num { text-align: right; white-space: nowrap; }
-    #financesTable td { padding: 0.55rem 0.55rem; }
-    #financesTable th { padding: 0.6rem 0.55rem; font-size: 0.72rem; letter-spacing: 0.03em; }
+    /* Marges réduites et titres sur deux lignes, pour que les 15 colonnes tiennent dans la largeur */
+    #financesTable td { padding: 0.55rem 0.4rem; }
+    #financesTable th { padding: 0.6rem 0.4rem; font-size: 0.72rem; letter-spacing: 0.03em; }
+    #financesTable th.num { white-space: normal; }
     #financesTable tr.fin-refusee td { opacity: 0.5; }
     #financesTable tr.fin-editing td { background: var(--creme); }
     #financesTable td.fin-empty { color: var(--gris); }
@@ -815,6 +817,7 @@ document.querySelectorAll(".admin-tab-btn").forEach(btn => {
     btn.classList.add("active");
     document.getElementById("panel-" + btn.dataset.panel).classList.add("active");
     if (btn.dataset.panel === "stats") renderStats();
+    if (btn.dataset.panel === "finances") fitFinScroll();
   });
 });
 
@@ -847,7 +850,23 @@ document.querySelectorAll(".fin-subtab-btn").forEach(btn =>
     const sub = btn.dataset.sub;
     document.querySelectorAll(".fin-subtab-btn").forEach(b => b.classList.toggle("active", b === btn));
     document.querySelectorAll(".fin-subpanel").forEach(p => p.classList.toggle("active", p.id === "fin-" + sub));
+    fitFinScroll();
   }));
+
+// Les tableaux des finances défilent dans leur cadre : on le fait descendre jusqu'au bas de la fenêtre,
+// pour que la ligne des totaux soit visible sans faire défiler la page. S'il reste trop peu de place
+// (formulaire d'import au-dessus, petite fenêtre), on garde la hauteur de la feuille de style :
+// les sous-onglets restent alors figés en haut quand la page défile.
+function fitFinScroll() {
+  document.querySelectorAll(".fin-scroll").forEach(el => {
+    if (!el.offsetParent) return;
+    const free = Math.floor(innerHeight - (el.getBoundingClientRect().top + scrollY) - 32);
+    const h = free >= 300 ? free + "px" : "";
+    if (el.style.maxHeight !== h) el.style.maxHeight = h;
+  });
+}
+addEventListener("resize", fitFinScroll);
+new ResizeObserver(fitFinScroll).observe(document.getElementById("panel-finances"));
 
 // ── TOAST ──
 function showToast(msg, type = "") {
