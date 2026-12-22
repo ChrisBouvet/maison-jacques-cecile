@@ -169,6 +169,8 @@
     #opsTable select.op-cat-auto { border-style: dashed; font-style: italic; }
     #opsTable .op-cell { display: flex; gap: 4px; align-items: center; }
     #opsTable .op-link { font-size: 0.8rem; }
+    #opsTable textarea.op-comment { width: 11rem; min-height: 2.1rem; padding: 0.25rem 0.35rem; border: 1px solid var(--or-clair); border-radius: 4px; font-family: 'Jost', sans-serif; font-size: 0.8rem; background: var(--blanc); resize: vertical; field-sizing: content; }
+    #opsTable textarea.op-comment:placeholder-shown { border-style: dashed; }
     #opsTable .op-suggest { font-size: 0.75rem; padding: 2px 8px; border-radius: 20px; border: 1px dashed var(--or); background: var(--blanc); color: var(--brun); cursor: pointer; font-family: 'Jost', sans-serif; margin-bottom: 4px; }
     #opsTable .op-suggest:hover { background: var(--creme); }
     #financesTable td.fin-paid { color: #3B6D11; }
@@ -735,7 +737,7 @@
         <div class="fin-scroll">
           <table class="planning-table" id="opsTable">
             <thead>
-              <tr><th class="sortable" data-sort="date">Date</th><th>Libellé</th><th class="sortable" data-sort="categorie">Catégorie</th><th class="sortable" data-sort="location">Location</th><th class="num sortable" data-sort="montant">Montant</th><th></th></tr>
+              <tr><th class="sortable" data-sort="date">Date</th><th>Libellé</th><th class="sortable" data-sort="categorie">Catégorie</th><th class="sortable" data-sort="location">Location</th><th>Commentaire</th><th class="num sortable" data-sort="montant">Montant</th><th></th></tr>
             </thead>
             <tbody id="opsTableBody">
               <tr><td colspan="6" style="text-align:center;color:var(--gris);font-style:italic;padding:1.5rem;">Chargement…</td></tr>
@@ -1406,7 +1408,7 @@ function renderCompte() {
   const list = inYear
     .filter(o => !cat || (cat === "none" ? !o.categorie : o.categorie === cat))
     .filter(o => !state || (state === "aclasser" ? aClasser(o) : aRapprocher(o)))
-    .filter(o => !q || normTxt(`${o.libelleComplet} ${o.banqueCategorie} ${o.banqueSousCategorie} ${o.montant}`).includes(q))
+    .filter(o => !q || normTxt(`${o.libelleComplet} ${o.banqueCategorie} ${o.banqueSousCategorie} ${o.montant} ${o.commentaire || ""}`).includes(q))
     .sort(opsCompare);
   document.querySelectorAll("#opsTable th.sortable").forEach(th => {
     th.classList.toggle("asc",  _opsSort?.key === th.dataset.sort && _opsSort.dir === 1);
@@ -1414,9 +1416,12 @@ function renderCompte() {
   });
 
   if (!list.length) {
-    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--gris);font-style:italic;padding:1.5rem;">${_operations.length ? "Aucune opération pour ces critères." : "Aucune opération importée : choisissez un relevé CSV ci-dessus."}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--gris);font-style:italic;padding:1.5rem;">${_operations.length ? "Aucune opération pour ces critères." : "Aucune opération importée : choisissez un relevé CSV ci-dessus."}</td></tr>`;
     return;
   }
+  // Un commentaire en cours de saisie survit au rafraîchissement du tableau (mise à jour Firestore)
+  const editing = document.activeElement?.dataset?.opComment ? document.activeElement : null;
+  const kept = editing && { id: editing.dataset.opComment, value: editing.value, start: editing.selectionStart, end: editing.selectionEnd };
   tbody.innerHTML = list.map(op => {
     const motif = opMotif(op);
     const bank = [op.banqueCategorie, op.banqueSousCategorie].filter(Boolean).join(" › ");
@@ -1427,10 +1432,13 @@ function renderCompte() {
         ${bank ? `<span class="op-bank">Banque : ${escHtml(bank)}</span>` : ""}</td>
       <td>${catSelect(op)}</td>
       <td>${linkCell(op)}</td>
+      <td><textarea class="op-comment" data-op-comment="${op.id}" rows="1" maxlength="500" placeholder="Ajouter un commentaire…" aria-label="Commentaire">${escHtml(op.commentaire || "")}</textarea></td>
       <td class="num ${isCredit(op) ? "op-credit" : "op-debit"}">${euros(op.montant)}</td>
       <td><button class="btn-action btn-delete" data-op-del="${op.id}" title="Supprimer l'opération">🗑</button></td>
     </tr>`;
   }).join("");
+  const again = kept && tbody.querySelector(`[data-op-comment="${kept.id}"]`);
+  if (again) { again.value = kept.value; again.focus(); again.setSelectionRange(kept.start, kept.end); }
 }
 
 // Relie un virement à une location ; un virement sans catégorie devient un loyer
@@ -1474,6 +1482,22 @@ function initCompte() {
         await linkOperation(t.dataset.opResa, t.value);
       }
     } catch (err) { console.error(err); showToast("Erreur d'enregistrement.", "error"); }
+  });
+  // Commentaire enregistré en quittant le champ, s'il diffère de celui enregistré
+  tbody.addEventListener("focusout", async e => {
+    const t = e.target;
+    if (!t.dataset.opComment) return;
+    const op = _operations.find(o => o.id === t.dataset.opComment);
+    const value = t.value.trim();
+    if (!op || value === (op.commentaire || "")) return;
+    try { await updateOperation(op.id, { commentaire: value || null }); showToast("Commentaire enregistré.", "success"); }
+    catch (err) { console.error(err); showToast("Erreur d'enregistrement.", "error"); }
+  });
+  tbody.addEventListener("keydown", e => {
+    const t = e.target;
+    if (!t.dataset.opComment) return;
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); t.blur(); }
+    else if (e.key === "Escape") { t.value = _operations.find(o => o.id === t.dataset.opComment)?.commentaire || ""; t.blur(); }
   });
   tbody.addEventListener("click", async e => {
     const b = e.target.closest("button");
