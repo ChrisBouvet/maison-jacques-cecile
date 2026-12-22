@@ -501,7 +501,7 @@
                 <option value="site web">Site web</option>
                 <option value="abritel">Abritel</option>
                 <option value="leboncoin">Le Bon Coin</option>
-                <option value="connaissances">Connaissances</option>
+                <option value="connaissances">Habitués</option>
                 <option value="famille/amis">Famille/amis</option>
               </select>
             </div>
@@ -1764,7 +1764,7 @@ function contratLabel(r) {
 // Libellés des origines (valeurs du select « Origine » du formulaire)
 // « Famille/amis » n'est pas enregistré comme origine : il correspond à type = "famille" (ou "amis", ancien choix)
 const FAMILLE_AMIS = "famille/amis";
-const ORIGINE_LABELS = { [FAMILLE_AMIS]: "Famille/amis", "site web": "Site web", abritel: "Abritel", leboncoin: "Le Bon Coin", connaissances: "Connaissances" };
+const ORIGINE_LABELS = { [FAMILLE_AMIS]: "Famille/amis", "site web": "Site web", abritel: "Abritel", leboncoin: "Le Bon Coin", connaissances: "Habitués" };
 const origineKey   = r => isLocataire(r) ? r.origine || "" : FAMILLE_AMIS;
 const origineLabel = r => ORIGINE_LABELS[origineKey(r)] || r.origine || "";
 const origineCell  = r => isLocataire(r) ? escHtml(origineLabel(r))
