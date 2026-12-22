@@ -42,7 +42,7 @@
     .resa-pagesize { margin-left: auto; font-size: 0.8rem; color: var(--gris); display: flex; align-items: center; gap: 0.4rem; }
     .resa-pagesize select { padding: 0.25rem 0.4rem; border: 1px solid var(--or-clair); border-radius: var(--radius); font-family: 'Jost', sans-serif; }
     .planning-table th.sortable { cursor: pointer; user-select: none; }
-    /* Tableau compact pour que les 10 colonnes tiennent dans la largeur */
+    /* Tableau compact pour que les 9 colonnes tiennent dans la largeur */
     #reservationTable th { padding: 0.6rem 0.55rem; letter-spacing: 0.03em; font-size: 0.72rem; }
     #reservationTable td { padding: 0.6rem 0.55rem; }
     #reservationTable td.resa-actions { min-width: 110px; }
@@ -267,7 +267,7 @@
     /* Avec border-collapse, la bordure ne suit pas une cellule figée : on la double par une ombre. */
     #financesTable tfoot td { position: sticky; bottom: 0; z-index: 2; box-shadow: inset 0 2px 0 var(--or-clair); }
     #financesTable td.num, #financesTable th.num { text-align: right; white-space: nowrap; }
-    /* Marges réduites et titres sur deux lignes, pour que les 16 colonnes tiennent dans la largeur */
+    /* Marges réduites et titres sur deux lignes, pour que les 15 colonnes tiennent dans la largeur */
     /* … et le cadre déborde des marges de la page quand la fenêtre est assez large */
     @media (min-width: 1300px) { #fin-locations { margin-inline: max(-6rem, calc((1236px - 100vw) / 2 + 1.5rem)); } }
     #financesTable td { padding: 0.55rem 0.4rem; }
@@ -352,11 +352,11 @@
         <table class="planning-table" id="reservationTable">
           <thead>
             <tr>
-              <th class="sortable" data-sort="apt">Appartement</th><th class="sortable" data-sort="start">Arrivée</th><th class="sortable" data-sort="end">Départ</th><th class="sortable" data-sort="nom">Locataire</th><th class="sortable" data-sort="statut">Statut</th><th class="sortable" data-sort="type">Type</th><th class="sortable" data-sort="contrat">Contrat</th><th class="sortable" data-sort="origine">Origine</th><th class="sortable" data-sort="modif">Dernière modif.</th><th>Actions</th>
+              <th class="sortable" data-sort="apt">Appartement</th><th class="sortable" data-sort="start">Arrivée</th><th class="sortable" data-sort="end">Départ</th><th class="sortable" data-sort="nom">Locataire</th><th class="sortable" data-sort="statut">Statut</th><th class="sortable" data-sort="contrat">Contrat</th><th class="sortable" data-sort="origine">Origine</th><th class="sortable" data-sort="modif">Dernière modif.</th><th>Actions</th>
             </tr>
           </thead>
           <tbody id="reservationTableBody">
-            <tr><td colspan="10" style="text-align:center;color:var(--gris);font-style:italic;padding:1.5rem;">Chargement…</td></tr>
+            <tr><td colspan="9" style="text-align:center;color:var(--gris);font-style:italic;padding:1.5rem;">Chargement…</td></tr>
           </tbody>
         </table>
       </div>
@@ -495,21 +495,14 @@
           </div>
           <div class="form-row">
             <div class="form-group">
-              <label>Type</label>
-              <select name="type" id="adminTypeSelect">
-                <option value="locataire">Locataire</option>
-                <option value="famille">Famille</option>
-                <option value="amis">Amis</option>
-              </select>
-            </div>
-            <div class="form-group" id="adminOrigineGroup">
               <label>Origine</label>
-              <select name="origine">
+              <select name="origine" id="adminOrigineSelect">
                 <option value="">—</option>
                 <option value="site web">Site web</option>
                 <option value="abritel">Abritel</option>
                 <option value="leboncoin">Le Bon Coin</option>
                 <option value="connaissances">Connaissances</option>
+                <option value="famille/amis">Famille/amis</option>
               </select>
             </div>
           </div>
@@ -713,14 +706,14 @@
         <table class="planning-table" id="financesTable">
           <thead>
             <tr>
-              <th class="sortable" data-sort="apt">Appartement</th><th class="sortable" data-sort="start">Arrivée</th><th class="sortable" data-sort="end">Départ</th><th class="sortable" data-sort="nom">Locataire</th><th class="sortable" data-sort="type">Type</th><th class="sortable" data-sort="origine">Origine</th>
+              <th class="sortable" data-sort="apt">Appartement</th><th class="sortable" data-sort="start">Arrivée</th><th class="sortable" data-sort="end">Départ</th><th class="sortable" data-sort="nom">Locataire</th><th class="sortable" data-sort="origine">Origine</th>
               <th class="num" title="Montant de la location demandé par Abritel au locataire (locations Abritel uniquement, non compté dans le total)">Prix Abritel</th>
               <th class="num">Montant</th><th class="num">Taxes de séjour</th><th class="num">Linge</th>
               <th class="num">Total</th><th class="num">Acompte</th><th class="num" title="Versements reçus en plus de l'acompte (complément, solde…)">Versement</th><th class="num">Reste</th><th class="num" title="Somme des opérations du compte reliées à la location">Encaissé</th><th>Actions</th>
             </tr>
           </thead>
           <tbody id="financesTableBody">
-            <tr><td colspan="16" style="text-align:center;color:var(--gris);font-style:italic;padding:1.5rem;">Chargement…</td></tr>
+            <tr><td colspan="15" style="text-align:center;color:var(--gris);font-style:italic;padding:1.5rem;">Chargement…</td></tr>
           </tbody>
           <tfoot id="financesTableFoot"></tfoot>
         </table>
@@ -1044,7 +1037,7 @@ function renderFinances() {
 
   if (_finEditId && !resas.some(r => r.id === _finEditId)) { _finEditId = null; _finDraft = null; }
   if (!resas.length) {
-    tbody.innerHTML = `<tr><td colspan="16" style="text-align:center;color:var(--gris);font-style:italic;padding:1.5rem;">Aucune réservation${year === "all" ? "" : " pour " + year}.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="15" style="text-align:center;color:var(--gris);font-style:italic;padding:1.5rem;">Aucune réservation${year === "all" ? "" : " pour " + year}.</td></tr>`;
     document.getElementById("financesTableFoot").innerHTML = "";
     return;
   }
@@ -1059,8 +1052,7 @@ function renderFinances() {
       <td>${APT_LABELS[r.apt]||r.apt||"—"}</td>
       <td>${fmt(r.start)}</td><td>${fmt(r.end)}</td>
       <td>${escHtml(r.nom||r.tenant||"—")}</td>
-      <td>${typeTag(r)}</td>
-      <td>${escHtml(origineLabel(r))}</td>
+      <td>${origineCell(r)}</td>
       ${prixAbritelCell(r)}`;
     const cls = r.statut === "refusee" ? "fin-refusee" : "";
     if (r.id === _finEditId) {
@@ -1105,7 +1097,7 @@ function renderFinances() {
   // Locations payantes affichées : ni séjours famille ou amis, ni réservations refusées
   const nbLoc = resas.filter(r => isLocataire(r) && r.statut !== "refusee").length;
   document.getElementById("financesTableFoot").innerHTML = `<tr>
-    <td colspan="6">Total (hors refusées) · ${nbLoc} location${nbLoc > 1 ? "s" : ""}</td>
+    <td colspan="5">Total (hors refusées) · ${nbLoc} location${nbLoc > 1 ? "s" : ""}</td>
     <td class="num">${euros(sum.prixAbritel)}</td><td class="num">${euros(sum.montant)}</td><td class="num">${euros(sum.taxeSejour)}</td><td class="num">${euros(sum.linge)}</td>
     <td class="num">${euros(sum.total)}</td><td class="num">${euros(sum.acompte)}</td><td class="num">${euros(sum.versement)}</td><td class="num">${euros(sum.reste)}</td><td class="num">${euros(encaisseTotal)}</td><td></td></tr>`;
 
@@ -1403,13 +1395,14 @@ function linkCell(op) {
   const sugg = bestSuggestion(op);
   // Liste complète des locations, sans limite de date : les plus probables d'abord, puis les autres par arrivée
   const cands = resaCandidates(op).map(c => c.r);
-  const autres = (window._reservationsCache || []).filter(r => isLocataire(r) && !cands.includes(r))
+  // (les séjours famille/amis se relient à la main : jamais suggérés, un virement d'un proche étant souvent un apport)
+  const autres = (window._reservationsCache || []).filter(r => !cands.includes(r))
     .sort((a, b) => (b.start || "").localeCompare(a.start || ""));
   const group = (label, list) => list.length ? `<optgroup label="${label}">${list.map(r =>
     `<option value="${r.id}">${resaLabel(r)}${r.statut === "refusee" ? " (refusée)" : ""}</option>`).join("")}</optgroup>` : "";
   return `${sugg ? `<button class="op-suggest" data-op-link="${op.id}" data-resa="${sugg.id}" title="Relier à cette location">↔ ${resaLabel(sugg)}</button>` : ""}
     <select data-op-resa="${op.id}"><option value="">Relier à une location…</option>
-      ${group("Proches de la date du virement", cands)}${group("Autres locations", autres)}</select>`;
+      ${group("Proches de la date du virement", cands)}${group("Autres locations", autres.filter(isLocataire))}${group("Famille/amis", autres.filter(r => !isLocataire(r)))}</select>`;
 }
 
 const opsYearOf = op => (op.date || "").slice(0, 4);
@@ -1607,7 +1600,7 @@ function dashBilan(ops) {
 // Origine d'un loyer reçu : celle de la location reliée, sinon le nom de la plateforme dans le libellé
 function loyerOrigine(op, resas) {
   const r = op.resaId && resas.find(x => x.id === op.resaId);
-  if (r?.origine) return r.origine;
+  if (r && origineKey(r)) return origineKey(r);
   return /\b(VRBO|ABRITEL|HOMEAWAY)\b/.test(normTxt(op.libelleComplet || op.libelle)) ? "abritel" : "";
 }
 
@@ -1720,16 +1713,6 @@ function statusBadge(statut) {
   const s = map[statut] || map.en_attente;
   return `<span style="padding:2px 8px;border-radius:20px;font-size:0.72rem;font-weight:500;background:${s.bg};color:${s.color};border:1px solid ${s.border}">${s.label}</span>`;
 }
-// Séjour de la famille (type « famille ») : étiquette affichée à côté du statut
-// Badge du type d'occupant ; rien pour un locataire (cas courant)
-const TYPE_TAG_STYLES = {
-  famille: { label: "Famille", bg: "#E6F1FB", color: "#185FA5", border: "#378ADD" },
-  amis:    { label: "Amis",    bg: "#FBEFF6", color: "#993366", border: "#D46A9F" }
-};
-const typeTag = r => {
-  const t = TYPE_TAG_STYLES[r.type];
-  return t ? `<span style="padding:2px 8px;border-radius:20px;font-size:0.72rem;font-weight:500;background:${t.bg};color:${t.color};border:1px solid ${t.border}">${t.label}</span>` : "";
-};
 // Locataire = location payante (contrat, origine, email de confirmation, statistiques)
 const isLocataire = r => (r.type || "locataire") === "locataire";
 
@@ -1779,8 +1762,13 @@ function contratLabel(r) {
   return k ? CONTRAT_STATUTS[k].label : "";
 }
 // Libellés des origines (valeurs du select « Origine » du formulaire)
-const ORIGINE_LABELS = { "site web": "Site web", abritel: "Abritel", leboncoin: "Le Bon Coin", connaissances: "Connaissances" };
-const origineLabel = r => ORIGINE_LABELS[r.origine] || r.origine || "";
+// « Famille/amis » n'est pas enregistré comme origine : il correspond à type = "famille" (ou "amis", ancien choix)
+const FAMILLE_AMIS = "famille/amis";
+const ORIGINE_LABELS = { [FAMILLE_AMIS]: "Famille/amis", "site web": "Site web", abritel: "Abritel", leboncoin: "Le Bon Coin", connaissances: "Connaissances" };
+const origineKey   = r => isLocataire(r) ? r.origine || "" : FAMILLE_AMIS;
+const origineLabel = r => ORIGINE_LABELS[origineKey(r)] || r.origine || "";
+const origineCell  = r => isLocataire(r) ? escHtml(origineLabel(r))
+  : `<span style="padding:2px 8px;border-radius:20px;font-size:0.72rem;font-weight:500;white-space:nowrap;background:#E6F1FB;color:#185FA5;border:1px solid #378ADD">${origineLabel(r)}</span>`;
 const STATUT_LABELS = { en_attente: "En attente", confirmee: "Confirmée", refusee: "Refusée" };
 
 // Valeur de tri d'une colonne (texte comparé alphabétiquement, dates YYYY-MM-DD / ISO chronologiquement)
@@ -1790,7 +1778,6 @@ const SORT_VALUE = {
   end:     r => r.end || "",
   nom:     r => r.nom || r.tenant || "",
   statut:  r => STATUT_LABELS[r.statut] || r.statut || "",
-  type:    r => TYPE_TAG_STYLES[r.type]?.label || "",
   contrat: r => contratLabel(r),
   origine: r => origineLabel(r),
   modif:   r => lastModif(r)
@@ -1828,7 +1815,7 @@ function renderTable(resas) {
   const q = normalize(_search.trim());
   const sorted = applySort(window._reservationsCache.filter(r => matchesSearch(r, q)));
   if (sorted.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="10" style="text-align:center;color:var(--gris);font-style:italic;padding:1.5rem;">${q ? "Aucune réservation ne correspond à la recherche." : "Aucune réservation."}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;color:var(--gris);font-style:italic;padding:1.5rem;">${q ? "Aucune réservation ne correspond à la recherche." : "Aucune réservation."}</td></tr>`;
     renderPagination(0);
     return;
   }
@@ -1842,9 +1829,8 @@ function renderTable(resas) {
       <td>${fmt(r.start)}</td><td>${fmt(r.end)}</td>
       <td>${r.nom||r.tenant||"—"}</td>
       <td>${statusBadge(r.statut)}</td>
-      <td>${typeTag(r)}</td>
       <td>${contratBadge(r)}</td>
-      <td>${escHtml(origineLabel(r))}</td>
+      <td>${origineCell(r)}</td>
       <td style="white-space:nowrap;">${fmtModif(lastModif(r))}</td>
       <td class="resa-actions">
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
@@ -2064,7 +2050,7 @@ window.editResa = id => {
   const form = document.getElementById("adminResaForm");
   form.querySelector("select[name='apt']").value    = r.apt||"rdc";
   form.querySelector("select[name='statut']").value = r.statut||"confirmee";
-  syncTypeFromApt(form);
+  syncOrigineFromApt();
   const si = form.querySelector("input[name='start']");
   const ei = form.querySelector("input[name='end']");
   si.value = r.start||""; ei.min = r.start||""; ei.value = r.end||"";
@@ -2072,10 +2058,8 @@ window.editResa = id => {
   document.getElementById("adminEmail").value  = r.email||"";
   document.getElementById("adminPhone").value  = r.phone||"";
   document.getElementById("adminNotes").value  = r.notes||r.message||"";
-  const typeEl = form.querySelector("select[name='type']");
-  if (typeEl) typeEl.value = r.type||"locataire";
-  const origEl = form.querySelector("select[name='origine']");
-  if (origEl) { origEl.value = r.origine||""; syncOrigineField(form); }
+  document.getElementById("adminOrigineSelect").value = origineKey(r);
+  syncContratField();
   const petsEl = form.querySelector("input[name='adminPets']");
   if (petsEl) petsEl.checked = r.pets||false;
   document.getElementById("adminContratHorsSite").checked = !!r.contratHorsSite;
@@ -2104,30 +2088,24 @@ function resetAdminForm() {
   document.getElementById("adminSubmitBtn").textContent = "✓ Ajouter la réservation";
   document.getElementById("adminCancelEditBtn").style.display = "none";
   document.getElementById("adminFormTitle").textContent = "Ajouter une réservation";
-  syncTypeFromApt(form);
+  syncOrigineFromApt();
   placeAdminForm();
 }
 
-function syncOrigineField(form) {
-  const type = form.querySelector("select[name='type']")?.value||"locataire";
-  const g = document.getElementById("adminOrigineGroup");
-  if (g) g.style.display = type==="locataire" ? "" : "none";
-  const ch = document.getElementById("adminContratHorsGroup");
-  if (ch) ch.style.display = type==="locataire" ? "" : "none";
+// « Contrat hors site » ne concerne que les locations payantes
+function syncContratField() {
+  const famille = document.getElementById("adminOrigineSelect").value === FAMILLE_AMIS;
+  document.getElementById("adminContratHorsGroup").style.display = famille ? "none" : "";
 }
 
-function syncTypeFromApt(form) {
-  const apt = document.getElementById("adminAptSelect")?.value;
-  const typeSelect = document.getElementById("adminTypeSelect");
-  if (!typeSelect) return;
-  if (apt==="famille") {
-    typeSelect.value = "famille";
-    typeSelect.querySelectorAll("option[value='locataire']").forEach(o=>{o.disabled=true;o.style.color="var(--gris)";});
-  } else {
-    typeSelect.querySelectorAll("option[value='locataire']").forEach(o=>{o.disabled=false;o.style.color="";});
-    if (typeSelect.value==="famille") typeSelect.value="locataire";
-  }
-  syncOrigineField(form);
+// Le 1er étage n'est pas loué : seule l'origine « Famille/amis » y est possible
+function syncOrigineFromApt() {
+  const famille = document.getElementById("adminAptSelect").value === "famille";
+  const sel = document.getElementById("adminOrigineSelect");
+  [...sel.options].forEach(o => { o.disabled = famille && o.value !== FAMILLE_AMIS; });
+  if (famille) sel.value = FAMILLE_AMIS;
+  else if (sel.value === FAMILLE_AMIS) sel.value = "";
+  syncContratField();
 }
 
 function initAdminForm() {
@@ -2136,11 +2114,9 @@ function initAdminForm() {
   const cancelBtn = document.getElementById("adminCancelEditBtn");
   if (!form||!btn) return;
   linkArrivalDeparture(form.querySelector("input[name='start']"), form.querySelector("input[name='end']"));
-  const typeSelect = form.querySelector("select[name='type']");
-  typeSelect?.addEventListener("change",()=>syncOrigineField(form));
-  const aptSelect = document.getElementById("adminAptSelect");
-  aptSelect?.addEventListener("change",()=>syncTypeFromApt(form));
-  syncTypeFromApt(form);
+  document.getElementById("adminOrigineSelect").addEventListener("change", syncContratField);
+  document.getElementById("adminAptSelect").addEventListener("change", syncOrigineFromApt);
+  syncOrigineFromApt();
   cancelBtn?.addEventListener("click",resetAdminForm);
   btn.addEventListener("click", async () => {
     const apt      = form.querySelector("select[name='apt']").value;
@@ -2151,8 +2127,9 @@ function initAdminForm() {
     const email    = document.getElementById("adminEmail")?.value.trim()||"";
     const phone    = document.getElementById("adminPhone")?.value.trim()||"";
     const notes    = document.getElementById("adminNotes")?.value||"";
-    const type     = form.querySelector("select[name='type']")?.value||"locataire";
-    const origine  = type==="locataire"?(form.querySelector("select[name='origine']")?.value||""):"";
+    const choix    = document.getElementById("adminOrigineSelect").value;
+    const type     = choix===FAMILLE_AMIS?"famille":"locataire";
+    const origine  = choix===FAMILLE_AMIS?"":choix;
     const pets     = form.querySelector("input[name='adminPets']")?.checked||false;
     const contratHorsSite = type==="locataire" && !!document.getElementById("adminContratHorsSite")?.checked;
     const adults   = form.querySelector("select[name='adults']")?.value||"2";
@@ -2204,8 +2181,8 @@ function renderFermeList(periodes) {
 // ── CSV EXPORT ──
 window.exportReservations = async () => {
   const resas = window._reservationsCache||[];
-  const rows = [["Appartement","Type","Origine","Arrivée","Départ","Locataire","Email","Téléphone","Adultes","Enfants","Animal","Statut","Notes"]];
-  resas.forEach(r=>rows.push([APT_LABELS[r.apt]||r.apt,r.type||"",r.origine||"",r.start,r.end,r.nom||r.tenant||"",r.email||"",r.phone||"",r.adults||"",r.children||"0",r.pets?"Oui":"Non",r.statut,r.notes||r.message||""]));
+  const rows = [["Appartement","Origine","Arrivée","Départ","Locataire","Email","Téléphone","Adultes","Enfants","Animal","Statut","Notes"]];
+  resas.forEach(r=>rows.push([APT_LABELS[r.apt]||r.apt,origineLabel(r),r.start,r.end,r.nom||r.tenant||"",r.email||"",r.phone||"",r.adults||"",r.children||"0",r.pets?"Oui":"Non",r.statut,r.notes||r.message||""]));
   const csv  = rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(",")).join("\n");
   const blob = new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8;"});
   const a    = Object.assign(document.createElement("a"),{href:URL.createObjectURL(blob),download:`reservations-${new Date().toISOString().slice(0,10)}.csv`});
