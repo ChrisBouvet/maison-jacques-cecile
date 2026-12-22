@@ -267,7 +267,9 @@
     /* Avec border-collapse, la bordure ne suit pas une cellule figée : on la double par une ombre. */
     #financesTable tfoot td { position: sticky; bottom: 0; z-index: 2; box-shadow: inset 0 2px 0 var(--or-clair); }
     #financesTable td.num, #financesTable th.num { text-align: right; white-space: nowrap; }
-    /* Marges réduites et titres sur deux lignes, pour que les 15 colonnes tiennent dans la largeur */
+    /* Marges réduites et titres sur deux lignes, pour que les 16 colonnes tiennent dans la largeur */
+    /* … et le cadre déborde des marges de la page quand la fenêtre est assez large */
+    @media (min-width: 1300px) { #fin-locations { margin-inline: max(-6rem, calc((1236px - 100vw) / 2 + 1.5rem)); } }
     #financesTable td { padding: 0.55rem 0.4rem; }
     #financesTable th { padding: 0.6rem 0.4rem; font-size: 0.72rem; letter-spacing: 0.03em; }
     #financesTable th.num { white-space: normal; }
@@ -712,12 +714,13 @@
           <thead>
             <tr>
               <th>Appartement</th><th>Arrivée</th><th>Départ</th><th>Locataire</th><th>Type</th><th>Origine</th>
+              <th class="num" title="Montant de la location demandé par Abritel au locataire (locations Abritel uniquement, non compté dans le total)">Prix Abritel</th>
               <th class="num">Montant</th><th class="num">Taxes de séjour</th><th class="num">Linge</th>
               <th class="num">Total</th><th class="num">Acompte</th><th class="num" title="Versements reçus en plus de l'acompte (complément, solde…)">Versement</th><th class="num">Reste</th><th class="num" title="Somme des opérations du compte reliées à la location">Encaissé</th><th>Actions</th>
             </tr>
           </thead>
           <tbody id="financesTableBody">
-            <tr><td colspan="15" style="text-align:center;color:var(--gris);font-style:italic;padding:1.5rem;">Chargement…</td></tr>
+            <tr><td colspan="16" style="text-align:center;color:var(--gris);font-style:italic;padding:1.5rem;">Chargement…</td></tr>
           </tbody>
           <tfoot id="financesTableFoot"></tfoot>
         </table>
@@ -953,17 +956,20 @@ function startAdmin() {
 // ══════════════════════════════════════════════════
 //  FINANCES
 //  Montants rangés dans la réservation, champ `finances` :
-//  { montant, taxeSejour, linge, acompte, versement } (nombres, en euros) ;
+//  { montant, taxeSejour, linge, acompte, versement, prixAbritel } (nombres, en euros) ;
 //  `versement` : ce qui a été versé en plus de l'acompte (complément, solde…).
+//  `prixAbritel` : ce qu'Abritel a demandé au locataire (locations Abritel uniquement),
+//  pour information, hors total et reste.
 //  Total et reste sont calculés à l'affichage, jamais stockés.
 // ══════════════════════════════════════════════════
-const FIN_FIELDS = ["montant", "taxeSejour", "linge", "acompte", "versement"];
+const FIN_FIELDS = ["montant", "taxeSejour", "linge", "acompte", "versement", "prixAbritel"];
 let _finEditId = null;     // réservation dont la ligne est en cours de saisie
 let _finDraft  = null;     // valeurs saisies, conservées si la liste se met à jour pendant la saisie
 
 const round2 = x => Math.round(x * 100) / 100;
 const euros  = x => ContratTemplate.money(x || 0, "fr");
 const finTotal = f => round2((f.montant || 0) + (f.taxeSejour || 0) + (f.linge || 0));
+const prixAbritel = r => (r.origine === "abritel" && r.finances?.prixAbritel) || 0;
 const finReste = f => round2(finTotal(f) - (f.acompte || 0) - (f.versement || 0));
 
 // Valeurs proposées à la création : taxe de séjour et acompte calculés comme dans le contrat,
@@ -986,7 +992,9 @@ function readFinInputs() {
   if (!row) return _finDraft;
   const f = {};
   FIN_FIELDS.forEach(k => {
-    const v = row.querySelector(`input[data-fin="${k}"]`)?.value.replace(",", ".").trim();
+    const el = row.querySelector(`input[data-fin="${k}"]`);
+    if (!el) { if (_finDraft?.[k]) f[k] = _finDraft[k]; return; }   // champ non proposé : valeur conservée
+    const v = el.value.replace(",", ".").trim();
     f[k] = v ? round2(parseFloat(v) || 0) : 0;
   });
   return f;
@@ -1015,18 +1023,24 @@ function renderFinances() {
 
   if (_finEditId && !resas.some(r => r.id === _finEditId)) { _finEditId = null; _finDraft = null; }
   if (!resas.length) {
-    tbody.innerHTML = `<tr><td colspan="15" style="text-align:center;color:var(--gris);font-style:italic;padding:1.5rem;">Aucune réservation${year === "all" ? "" : " pour " + year}.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="16" style="text-align:center;color:var(--gris);font-style:italic;padding:1.5rem;">Aucune réservation${year === "all" ? "" : " pour " + year}.</td></tr>`;
     document.getElementById("financesTableFoot").innerHTML = "";
     return;
   }
   const input = (k, v) => `<input class="fin-input" type="text" inputmode="decimal" data-fin="${k}" value="${v ? String(v).replace(".", ",") : ""}">`;
+  const prixAbritelCell = r => {
+    if (r.origine === "abritel" && r.id === _finEditId) return `<td class="num">${input("prixAbritel", _finDraft.prixAbritel)}</td>`;
+    const v = prixAbritel(r);
+    return v ? `<td class="num">${euros(v)}</td>` : `<td class="num fin-empty">—</td>`;
+  };
   tbody.innerHTML = resas.map(r => {
     const base = `
       <td>${APT_LABELS[r.apt]||r.apt||"—"}</td>
       <td>${fmt(r.start)}</td><td>${fmt(r.end)}</td>
       <td>${escHtml(r.nom||r.tenant||"—")}</td>
       <td>${typeTag(r)}</td>
-      <td>${escHtml(origineLabel(r))}</td>`;
+      <td>${escHtml(origineLabel(r))}</td>
+      ${prixAbritelCell(r)}`;
     const cls = r.statut === "refusee" ? "fin-refusee" : "";
     if (r.id === _finEditId) {
       const f = _finDraft;
@@ -1061,17 +1075,17 @@ function renderFinances() {
   }).join("");
 
   // Sommes des montants enregistrés (hors réservations refusées)
-  const sum = { montant: 0, taxeSejour: 0, linge: 0, acompte: 0, versement: 0, total: 0, reste: 0 };
+  const sum = { montant: 0, taxeSejour: 0, linge: 0, acompte: 0, versement: 0, prixAbritel: 0, total: 0, reste: 0 };
   const encaisseTotal = round2(resas.filter(r => r.statut !== "refusee").reduce((t, r) => t + encaisse(r.id), 0));
   resas.filter(r => r.finances && r.statut !== "refusee").forEach(r => {
-    FIN_FIELDS.forEach(k => { sum[k] += r.finances[k] || 0; });
+    FIN_FIELDS.forEach(k => { sum[k] += (k === "prixAbritel" ? prixAbritel(r) : r.finances[k]) || 0; });
     sum.total += finTotal(r.finances); sum.reste += finReste(r.finances);
   });
   // Locations payantes affichées : ni séjours famille ou amis, ni réservations refusées
   const nbLoc = resas.filter(r => isLocataire(r) && r.statut !== "refusee").length;
   document.getElementById("financesTableFoot").innerHTML = `<tr>
     <td colspan="6">Total (hors refusées) · ${nbLoc} location${nbLoc > 1 ? "s" : ""}</td>
-    <td class="num">${euros(sum.montant)}</td><td class="num">${euros(sum.taxeSejour)}</td><td class="num">${euros(sum.linge)}</td>
+    <td class="num">${euros(sum.prixAbritel)}</td><td class="num">${euros(sum.montant)}</td><td class="num">${euros(sum.taxeSejour)}</td><td class="num">${euros(sum.linge)}</td>
     <td class="num">${euros(sum.total)}</td><td class="num">${euros(sum.acompte)}</td><td class="num">${euros(sum.versement)}</td><td class="num">${euros(sum.reste)}</td><td class="num">${euros(encaisseTotal)}</td><td></td></tr>`;
 
   if (_finEditId) {
@@ -1366,10 +1380,15 @@ function linkCell(op) {
   }
   if (!isCredit(op) || (op.categorie && op.categorie !== "loyer")) return "";
   const sugg = bestSuggestion(op);
-  const cands = resaCandidates(op);
+  // Liste complète des locations, sans limite de date : les plus probables d'abord, puis les autres par arrivée
+  const cands = resaCandidates(op).map(c => c.r);
+  const autres = (window._reservationsCache || []).filter(r => isLocataire(r) && !cands.includes(r))
+    .sort((a, b) => (b.start || "").localeCompare(a.start || ""));
+  const group = (label, list) => list.length ? `<optgroup label="${label}">${list.map(r =>
+    `<option value="${r.id}">${resaLabel(r)}${r.statut === "refusee" ? " (refusée)" : ""}</option>`).join("")}</optgroup>` : "";
   return `${sugg ? `<button class="op-suggest" data-op-link="${op.id}" data-resa="${sugg.id}" title="Relier à cette location">↔ ${resaLabel(sugg)}</button>` : ""}
     <select data-op-resa="${op.id}"><option value="">Relier à une location…</option>
-      ${cands.map(c => `<option value="${c.r.id}">${resaLabel(c.r)}</option>`).join("")}</select>`;
+      ${group("Proches de la date du virement", cands)}${group("Autres locations", autres)}</select>`;
 }
 
 const opsYearOf = op => (op.date || "").slice(0, 4);
