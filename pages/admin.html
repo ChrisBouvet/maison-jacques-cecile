@@ -713,7 +713,7 @@
         <table class="planning-table" id="financesTable">
           <thead>
             <tr>
-              <th>Appartement</th><th>Arrivée</th><th>Départ</th><th>Locataire</th><th>Type</th><th>Origine</th>
+              <th class="sortable" data-sort="apt">Appartement</th><th class="sortable" data-sort="start">Arrivée</th><th class="sortable" data-sort="end">Départ</th><th class="sortable" data-sort="nom">Locataire</th><th class="sortable" data-sort="type">Type</th><th class="sortable" data-sort="origine">Origine</th>
               <th class="num" title="Montant de la location demandé par Abritel au locataire (locations Abritel uniquement, non compté dans le total)">Prix Abritel</th>
               <th class="num">Montant</th><th class="num">Taxes de séjour</th><th class="num">Linge</th>
               <th class="num">Total</th><th class="num">Acompte</th><th class="num" title="Versements reçus en plus de l'acompte (complément, solde…)">Versement</th><th class="num">Reste</th><th class="num" title="Somme des opérations du compte reliées à la location">Encaissé</th><th>Actions</th>
@@ -1011,12 +1011,33 @@ function fillYearSelect(sel, resas) {
   return sel.value;
 }
 
+// Tri par clic sur l'en-tête : croissant, puis décroissant, puis ordre par défaut (arrivée décroissante)
+let _finSort = null;   // { key, dir: 1 | -1 }
+function finCompare(a, b) {
+  const byStart = (b.start || "").localeCompare(a.start || "");
+  if (!_finSort) return byStart;
+  const val = SORT_VALUE[_finSort.key];
+  const va = val(a), vb = val(b);
+  if (!va !== !vb) return va ? -1 : 1;            // valeurs vides toujours en fin de liste
+  return collator.compare(va, vb) * _finSort.dir || byStart;
+}
+document.querySelectorAll("#financesTable th.sortable").forEach(th => th.addEventListener("click", () => {
+  const key = th.dataset.sort;
+  if (_finSort?.key !== key)   _finSort = { key, dir: 1 };
+  else if (_finSort.dir === 1) _finSort = { key, dir: -1 };
+  else                         _finSort = null;
+  renderFinances();
+}));
+
 function renderFinances() {
   const tbody = document.getElementById("financesTableBody");
   if (!tbody) return;
   if (_finEditId) _finDraft = readFinInputs();
-  const all = [...(window._reservationsCache || [])]
-    .sort((a, b) => (b.start || "").localeCompare(a.start || ""));
+  const all = [...(window._reservationsCache || [])].sort(finCompare);
+  document.querySelectorAll("#financesTable th.sortable").forEach(th => {
+    th.classList.toggle("asc",  _finSort?.key === th.dataset.sort && _finSort.dir === 1);
+    th.classList.toggle("desc", _finSort?.key === th.dataset.sort && _finSort.dir === -1);
+  });
 
   const year = fillYearSelect(document.getElementById("finYear"), all);
   const resas = all.filter(r => year === "all" || (r.start || "").startsWith(year));
