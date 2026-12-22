@@ -175,7 +175,6 @@
     #opsTable .op-suggest:hover { background: var(--creme); }
     #financesTable td.fin-paid { color: #3B6D11; }
     #financesTable td.fin-partial { color: #a0611b; }
-    .fin-placeholder { color: var(--gris); font-style: italic; padding: 2rem 0; }
     .resa-subpanel > .admin-form-wrap:first-child { margin-top: 0; }
 
     /* STATS */
@@ -278,6 +277,18 @@
     #financesTable input.fin-input { width: 4rem; padding: 0.3rem 0.3rem; text-align: right; font-family: 'Jost', sans-serif; font-size: 0.85rem; border: 1px solid var(--or-clair); border-radius: 4px; }
     #financesTable tfoot td { font-weight: 600; border-top: 2px solid var(--or-clair); background: var(--blanc); }
     #financesTable td.fin-actions { white-space: nowrap; }
+    /* Tableau de bord : un camembert par carte, son tableau de valeurs sert de légende */
+    .dash-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr)); gap: 1.5rem; align-items: start; }
+    .dash-grid .chart-wrap { margin-bottom: 0; }
+    .dash-pie { position: relative; height: 230px; margin-bottom: 1rem; }
+    .dash-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    .dash-table td { padding: 0.35rem 0.25rem; border-top: 1px solid var(--or-clair); color: var(--texte); }
+    .dash-table td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .dash-table tr.dash-sub td { border-top: 0; padding-top: 0; color: var(--brun-clair); font-size: 0.8rem; }
+    .dash-table tr.dash-sub td:first-child { padding-left: 1.4rem; }
+    .dash-table tr.dash-total td { font-weight: 600; border-top: 2px solid var(--or-clair); }
+    .dash-dot { display: inline-block; width: 0.7rem; height: 0.7rem; border-radius: 3px; margin-right: 0.45rem; vertical-align: -1px; }
+    .dash-note { font-size: 0.8rem; color: var(--brun-clair); margin: 0.75rem 0 0; }
   </style>
 </head>
 <body>
@@ -746,12 +757,21 @@
         </div>
       </div>
 
-      <!-- ── Sous-onglet : tableau de bord (à construire) ── -->
+      <!-- ── Sous-onglet : tableau de bord ── -->
       <div class="fin-subpanel" id="fin-tableau">
         <div class="ops-filters">
-          <select id="dashYear" aria-label="Année d'arrivée"></select>
+          <select id="dashYear" aria-label="Année"></select>
+          <select id="dashLocMode" aria-label="Mesure du camembert des locations">
+            <option value="montant">Locations : loyers encaissés</option>
+            <option value="nombre">Locations : nombre de séjours</option>
+          </select>
         </div>
-        <p class="fin-placeholder">Tableau de bord : à construire.</p>
+        <div class="dash-grid">
+          <div class="chart-wrap" id="dashBilan"><h4>Produits et charges</h4><div class="dash-pie"><canvas role="img" aria-label="Camembert des produits et des charges"></canvas></div><div class="dash-legend"></div></div>
+          <div class="chart-wrap" id="dashLocations"><h4>Locations : Abritel et autres</h4><div class="dash-pie"><canvas role="img" aria-label="Camembert des locations par origine"></canvas></div><div class="dash-legend"></div></div>
+          <div class="chart-wrap" id="dashCharges"><h4>Charges par catégorie</h4><div class="dash-pie"><canvas role="img" aria-label="Camembert des charges par catégorie"></canvas></div><div class="dash-legend"></div></div>
+        </div>
+        <p class="dash-note" id="dashNote"></p>
       </div>
     </div><!-- /panel-finances -->
 
@@ -833,7 +853,7 @@ document.querySelectorAll(".admin-tab-btn").forEach(btn => {
     btn.classList.add("active");
     document.getElementById("panel-" + btn.dataset.panel).classList.add("active");
     if (btn.dataset.panel === "stats") renderStats();
-    if (btn.dataset.panel === "finances") fitFinScroll();
+    if (btn.dataset.panel === "finances") { fitFinScroll(); renderDashboard(); }
   });
 });
 
@@ -867,6 +887,7 @@ document.querySelectorAll(".fin-subtab-btn").forEach(btn =>
     document.querySelectorAll(".fin-subtab-btn").forEach(b => b.classList.toggle("active", b === btn));
     document.querySelectorAll(".fin-subpanel").forEach(p => p.classList.toggle("active", p.id === "fin-" + sub));
     fitFinScroll();
+    renderDashboard();
   }));
 
 // Les tableaux des finances défilent dans leur cadre : on le fait descendre jusqu'au bas de la fenêtre,
@@ -905,12 +926,14 @@ function startAdmin() {
     renderTable(resas);
     renderFinances();
     renderCompte();
+    renderDashboard();
   });
   subscribeOperations(ops => {
     _operations = ops;
     _opsLoaded = true;
     renderCompte();
     renderFinances();
+    renderDashboard();
   });
   initCompte();
   subscribePeriodesStore(renderFermeList);
@@ -987,7 +1010,6 @@ function renderFinances() {
   const all = [...(window._reservationsCache || [])]
     .sort((a, b) => (b.start || "").localeCompare(a.start || ""));
 
-  fillYearSelect(document.getElementById("dashYear"), all);
   const year = fillYearSelect(document.getElementById("finYear"), all);
   const resas = all.filter(r => year === "all" || (r.start || "").startsWith(year));
 
@@ -1514,6 +1536,131 @@ function initCompte() {
     } catch (err) { console.error(err); showToast("Erreur.", "error"); }
   });
 }
+
+// ══════════════════════════════════════════════════
+//  TABLEAU DE BORD DES FINANCES
+//  Produits et charges viennent des opérations du compte, au signe du montant et hors
+//  mouvements internes, comme la synthèse de l'onglet Compte. Un loyer reçu prend l'origine
+//  de la location à laquelle il est relié.
+// ══════════════════════════════════════════════════
+const DASH_COLORS = { produits: "#257de0", charges: "#f47230", abritel: "#257de0", autres: "#f47230", inconnu: "#9E9E9E" };
+// Une couleur fixe par catégorie de charge : elle ne change pas d'une année à l'autre
+const DASH_CHARGE_COLORS = {
+  energie: "#257de0", eau: "#f47230", internet: "#00b894", assurance: "#f2a600",
+  impots: "#ee7fac", taxe_sejour: "#008a17", travaux: "#6a4ce2", equipement: "#ec4647",
+  menage: "#0a7ea4", commissions: "#b0306a", frais_bancaires: "#8a9a00", autre_depense: "#8a4fc0",
+};
+
+const sumOps = ops => round2(ops.reduce((t, o) => t + Math.abs(o.montant || 0), 0));
+
+function dashBilan(ops) {
+  const produits = ops.filter(isCredit), charges = ops.filter(o => !isCredit(o));
+  const detail = [["Loyers", o => o.categorie === "loyer"], ["Apports des propriétaires", o => o.categorie === "apport"],
+                  ["Autres recettes", o => o.categorie && !["loyer", "apport"].includes(o.categorie)], ["À classer", o => !o.categorie]]
+    .map(([label, test]) => ({ label, value: sumOps(produits.filter(test)) })).filter(d => d.value);
+  return [
+    { label: "Produits", value: sumOps(produits), color: DASH_COLORS.produits, detail },
+    { label: "Charges",  value: sumOps(charges),  color: DASH_COLORS.charges },
+  ];
+}
+
+// Origine d'un loyer reçu : celle de la location reliée, sinon le nom de la plateforme dans le libellé
+function loyerOrigine(op, resas) {
+  const r = op.resaId && resas.find(x => x.id === op.resaId);
+  if (r?.origine) return r.origine;
+  return /\b(VRBO|ABRITEL|HOMEAWAY)\b/.test(normTxt(op.libelleComplet || op.libelle)) ? "abritel" : "";
+}
+
+function dashLocations(entries) {   // entries : [{ origine, value }]
+  const by = {};
+  entries.forEach(e => { by[e.origine] = round2((by[e.origine] || 0) + e.value); });
+  const autres = Object.entries(by).filter(([o]) => o && o !== "abritel").sort((a, b) => b[1] - a[1]);
+  return [
+    { label: "Abritel", value: by.abritel || 0, color: DASH_COLORS.abritel },
+    { label: "Autres",  value: round2(autres.reduce((t, [, v]) => t + v, 0)), color: DASH_COLORS.autres,
+      detail: autres.map(([o, value]) => ({ label: origineLabel({ origine: o }), value })) },
+    { label: "Origine inconnue", value: by[""] || 0, color: DASH_COLORS.inconnu },
+  ];
+}
+
+function dashCharges(ops) {
+  const debits = ops.filter(o => !isCredit(o));
+  // Une sortie d'argent classée en recette (loyer remboursé…) compte dans les autres dépenses
+  const key = o => !o.categorie ? "" : DASH_CHARGE_COLORS[o.categorie] ? o.categorie : "autre_depense";
+  return [...Object.keys(DASH_CHARGE_COLORS), ""].map(id => ({
+    label: id ? OP_CAT[id].label : "À classer",
+    value: sumOps(debits.filter(o => key(o) === id)),
+    color: DASH_CHARGE_COLORS[id] || DASH_COLORS.inconnu,
+  }));
+}
+
+let _chartLib = null;
+const _dashCharts = {};
+function drawDashPie(id, slices, format, empty, footer) {
+  const card = document.getElementById(id);
+  slices = slices.filter(s => s.value > 0);
+  const total = round2(slices.reduce((t, s) => t + s.value, 0));
+  const pct = v => (v / total).toLocaleString("fr-FR", { style: "percent", maximumFractionDigits: 1 });
+  const row = (cls, label, v, part) => `<tr class="${cls}"><td>${label}</td><td class="num">${format(v)}</td><td class="num">${part}</td></tr>`;
+  card.querySelector(".dash-pie").style.display = total ? "" : "none";
+  card.querySelector(".dash-legend").innerHTML = !total ? `<p class="dash-note">${empty}</p>`
+    : `<table class="dash-table">${[...slices].sort((a, b) => b.value - a.value).map(s =>
+        row("", `<span class="dash-dot" style="background:${s.color}"></span>${escHtml(s.label)}`, s.value, pct(s.value))
+        + (s.detail || []).map(d => row("dash-sub", escHtml(d.label), d.value, pct(d.value))).join("")).join("")}
+      ${footer ? row("dash-total", footer.label, footer.value, "") : row("dash-total", "Total", total, "")}</table>`;
+  if (!total) return;
+
+  const data = {
+    labels: slices.map(s => s.label),
+    datasets: [{ data: slices.map(s => s.value), backgroundColor: slices.map(s => s.color), borderColor: "#FDFAF5", borderWidth: slices.length > 1 ? 2 : 0 }],
+  };
+  const label = ctx => ` ${format(ctx.parsed)} (${(ctx.parsed / ctx.dataset.data.reduce((a, b) => a + b, 0)).toLocaleString("fr-FR", { style: "percent", maximumFractionDigits: 1 })})`;
+  const chart = _dashCharts[id];
+  if (chart) {
+    chart.data = data;
+    chart.options.plugins.tooltip.callbacks.label = label;
+    chart.update();
+  } else {
+    _dashCharts[id] = new _chartLib(card.querySelector("canvas"), {
+      type: "pie", data,
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label } } } },
+    });
+  }
+}
+
+async function renderDashboard() {
+  const panel = document.getElementById("fin-tableau");
+  const note = document.getElementById("dashNote");
+  if (!panel.offsetParent) return;              // onglet masqué : dessiné à son ouverture
+  if (!_opsLoaded || !window._reservationsCache) { note.textContent = "Chargement…"; return; }
+  if (!_chartLib) {
+    try { _chartLib = (await import("https://cdn.jsdelivr.net/npm/chart.js@4/auto/+esm")).default; }
+    catch (e) { console.error(e); note.textContent = "Impossible de charger les graphiques : vérifiez la connexion, puis rouvrez cet onglet."; return; }
+  }
+  const resas = window._reservationsCache;
+  const locations = resas.filter(r => r.statut === "confirmee" && isLocataire(r));
+  const year = fillYearSelect(document.getElementById("dashYear"),
+    [..._operations.map(o => ({ start: o.date })), ...locations]);
+  const ops = _operations.filter(o => (year === "all" || opsYearOf(o) === year) && o.categorie !== "interne");
+  const noOps = "Aucune opération du compte sur cette période.";
+
+  const bilan = dashBilan(ops);
+  drawDashPie("dashBilan", bilan, euros, noOps, { label: "Solde", value: round2(bilan[0].value - bilan[1].value) });
+  if (document.getElementById("dashLocMode").value === "nombre") {
+    drawDashPie("dashLocations", dashLocations(locations
+      .filter(r => year === "all" || (r.start || "").startsWith(year))
+      .map(r => ({ origine: r.origine || "", value: 1 }))), v => String(v), "Aucune location confirmée sur cette période.");
+  } else {
+    drawDashPie("dashLocations", dashLocations(ops.filter(o => isCredit(o) && o.categorie === "loyer")
+      .map(o => ({ origine: loyerOrigine(o, resas), value: o.montant }))), euros, "Aucun loyer encaissé sur cette période.");
+  }
+  drawDashPie("dashCharges", dashCharges(ops), euros, "Aucune charge sur cette période.");
+
+  const n = ops.filter(aClasser).length;
+  note.textContent = "Montants des opérations du compte, à leur date, hors mouvements internes. Le nombre de séjours compte les locations confirmées, à leur date d'arrivée."
+    + (n ? ` ${n} opération${n > 1 ? "s" : ""} à classer ou à vérifier dans l'onglet Compte.` : "");
+}
+["dashYear", "dashLocMode"].forEach(id => document.getElementById(id).addEventListener("change", renderDashboard));
 
 // ══════════════════════════════════════════════════
 //  TABLE DES RÉSERVATIONS
