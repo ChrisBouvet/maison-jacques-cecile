@@ -163,7 +163,7 @@
     #opsTable td.num { text-align: right; white-space: nowrap; font-weight: 500; }
     #opsTable td.op-credit { color: #3B6D11; }
     #opsTable td.op-debit  { color: #A32D2D; }
-    #opsTable .op-motif, #opsTable .op-bank { display: block; font-size: 0.75rem; color: var(--gris); }
+    #opsTable .op-motif, #opsTable .op-bank, #dashInconnus .op-motif, #dashInconnus .op-bank { display: block; font-size: 0.75rem; color: var(--gris); }
     #opsTable select { max-width: 13rem; padding: 0.25rem 0.35rem; border: 1px solid var(--or-clair); border-radius: 4px; font-family: 'Jost', sans-serif; font-size: 0.8rem; background: var(--blanc); }
     #opsTable select.op-cat-empty { border-color: #EF9F27; }
     #opsTable select.op-cat-auto { border-style: dashed; font-style: italic; }
@@ -290,6 +290,9 @@
     .dash-table tr.dash-sub td:first-child { padding-left: 1.4rem; }
     .dash-table tr.dash-total td { font-weight: 600; border-top: 2px solid var(--or-clair); }
     .dash-dot { display: inline-block; width: 0.7rem; height: 0.7rem; border-radius: 3px; margin-right: 0.45rem; vertical-align: -1px; }
+    #dashInconnus h5 { margin: 1.25rem 0 0.4rem; font-size: 0.85rem; color: var(--brun); }
+    #dashInconnus td { vertical-align: top; overflow-wrap: anywhere; }
+    #dashInconnus td:first-child { white-space: nowrap; }
     .dash-note { font-size: 0.8rem; color: var(--brun-clair); margin: 0.75rem 0 0; }
   </style>
 </head>
@@ -476,6 +479,7 @@
                 <option value="confirmee">Confirmée</option>
                 <option value="en_attente">En attente</option>
                 <option value="refusee">Refusée</option>
+                <option value="annulee">Annulée</option>
               </select>
             </div>
           </div>
@@ -737,7 +741,7 @@
           <select id="opsStateFilter" aria-label="État">
             <option value="">Toutes les opérations</option>
             <option value="aclasser">À classer ou à vérifier</option>
-            <option value="arapprocher">Virements reçus à rapprocher</option>
+            <option value="arapprocher">Virements à rapprocher</option>
           </select>
           <input type="search" id="opsSearch" class="resa-search" placeholder="🔍 Rechercher…" aria-label="Rechercher dans les opérations">
         </div>
@@ -764,7 +768,7 @@
         </div>
         <div class="dash-grid">
           <div class="chart-wrap" id="dashBilan"><h4>Produits et charges</h4><div class="dash-pie"><canvas role="img" aria-label="Camembert des produits et des charges"></canvas></div><div class="dash-legend"></div></div>
-          <div class="chart-wrap" id="dashLocations"><h4>Locations : Abritel et autres</h4><div class="dash-pie"><canvas role="img" aria-label="Camembert des locations par origine"></canvas></div><div class="dash-legend"></div></div>
+          <div class="chart-wrap" id="dashLocations"><h4>Locations : Abritel et autres</h4><div class="dash-pie"><canvas role="img" aria-label="Camembert des locations par origine"></canvas></div><div class="dash-legend"></div><div id="dashInconnus"></div></div>
           <div class="chart-wrap" id="dashCharges"><h4>Charges par catégorie</h4><div class="dash-pie"><canvas role="img" aria-label="Camembert des charges par catégorie"></canvas></div><div class="dash-legend"></div></div>
         </div>
         <p class="dash-note" id="dashNote"></p>
@@ -1054,7 +1058,7 @@ function renderFinances() {
       <td>${escHtml(r.nom||r.tenant||"—")}</td>
       <td>${origineCell(r)}</td>
       ${prixAbritelCell(r)}`;
-    const cls = r.statut === "refusee" ? "fin-refusee" : "";
+    const cls = estActive(r) ? "" : "fin-refusee";
     if (r.id === _finEditId) {
       const f = _finDraft;
       return `<tr data-id="${r.id}" class="fin-editing">${base}
@@ -1087,17 +1091,17 @@ function renderFinances() {
       </div></td></tr>`;
   }).join("");
 
-  // Sommes des montants enregistrés (hors réservations refusées)
+  // Sommes des montants enregistrés (hors réservations refusées ou annulées)
   const sum = { montant: 0, taxeSejour: 0, linge: 0, acompte: 0, versement: 0, prixAbritel: 0, total: 0, reste: 0 };
-  const encaisseTotal = round2(resas.filter(r => r.statut !== "refusee").reduce((t, r) => t + encaisse(r.id), 0));
-  resas.filter(r => r.finances && r.statut !== "refusee").forEach(r => {
+  const encaisseTotal = round2(resas.filter(estActive).reduce((t, r) => t + encaisse(r.id), 0));
+  resas.filter(r => r.finances && estActive(r)).forEach(r => {
     FIN_FIELDS.forEach(k => { sum[k] += (k === "prixAbritel" ? prixAbritel(r) : r.finances[k]) || 0; });
     sum.total += finTotal(r.finances); sum.reste += finReste(r.finances);
   });
-  // Locations payantes affichées : ni séjours famille ou amis, ni réservations refusées
-  const nbLoc = resas.filter(r => isLocataire(r) && r.statut !== "refusee").length;
+  // Locations payantes affichées : ni séjours famille ou amis, ni réservations refusées ou annulées
+  const nbLoc = resas.filter(r => isLocataire(r) && estActive(r)).length;
   document.getElementById("financesTableFoot").innerHTML = `<tr>
-    <td colspan="5">Total (hors refusées) · ${nbLoc} location${nbLoc > 1 ? "s" : ""}</td>
+    <td colspan="5">Total (hors refusées et annulées) · ${nbLoc} location${nbLoc > 1 ? "s" : ""}</td>
     <td class="num">${euros(sum.prixAbritel)}</td><td class="num">${euros(sum.montant)}</td><td class="num">${euros(sum.taxeSejour)}</td><td class="num">${euros(sum.linge)}</td>
     <td class="num">${euros(sum.total)}</td><td class="num">${euros(sum.acompte)}</td><td class="num">${euros(sum.versement)}</td><td class="num">${euros(sum.reste)}</td><td class="num">${euros(encaisseTotal)}</td><td></td></tr>`;
 
@@ -1208,6 +1212,8 @@ let _opsPending = null;     // { fichier, nouvelles, total, dejaLa, du, au } en 
 const normTxt = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase();
 const opMotif = op => (op.libelleComplet || "").match(/MOTIF:\s*(.*?)(?=\s+(?:REF|CHEZ|PROVENANCE|DATE|MANDAT|ID):|$)/)?.[1]?.trim() || "";
 const isCredit = op => op.montant > 0;
+// Produit : argent reçu, ou loyer remboursé (sortie classée en « Loyers »), qui se déduit des loyers
+const isProduit = op => isCredit(op) || op.categorie === "loyer";
 
 // Somme encaissée sur le compte pour une réservation (opérations reliées)
 const encaisse = resaId => round2(_operations.filter(o => o.resaId === resaId).reduce((t, o) => t + (o.montant || 0), 0));
@@ -1277,12 +1283,12 @@ function matchScore(op, r) {
   const words = normTxt(r.nom || r.tenant).split(/[^A-Z]+/).filter(w => w.length >= 3);
   if (words.some(w => new RegExp(`\\b${w}\\b`).test(txt))) s += 3;
   const f = r.finances;
-  if (f && [f.acompte, f.versement, finReste(f), finTotal(f), f.montant].some(a => a > 0 && Math.abs(a - op.montant) < 0.01)) s += 2;
+  if (f && [f.acompte, f.versement, finReste(f), finTotal(f), f.montant].some(a => a > 0 && Math.abs(a - Math.abs(op.montant)) < 0.01)) s += 2;
   if (r.origine === "abritel" && /\b(VRBO|ABRITEL|HOMEAWAY)\b/.test(txt)) s += 2;
   if (r.origine === "leboncoin" && /LEBONCOIN|ADEVINTA/.test(txt)) s += 2;
   return s;
 }
-// Locations auxquelles un virement reçu peut se rapporter : de 6 mois avant l'arrivée à 2 mois après le départ
+// Locations auxquelles un virement peut se rapporter : de 6 mois avant l'arrivée à 2 mois après le départ
 function resaCandidates(op) {
   const t = new Date(op.date).getTime();
   return (window._reservationsCache || [])
@@ -1292,8 +1298,9 @@ function resaCandidates(op) {
     .sort((a, b) => b.score - a.score || a.dist - b.dist);
 }
 function bestSuggestion(op) {
-  if (!isCredit(op) || op.resaId || (op.categorie && op.categorie !== "loyer")) return null;
-  const best = resaCandidates(op)[0];
+  if (op.resaId || (op.categorie && op.categorie !== "loyer")) return null;
+  // Une sortie d'argent n'est suggérée que comme remboursement d'une location annulée
+  const best = resaCandidates(op).find(c => isCredit(op) || c.r.statut === "annulee");
   return best && best.score >= 2 ? best.r : null;
 }
 
@@ -1391,7 +1398,7 @@ function linkCell(op) {
     return `<div class="op-cell"><span class="op-link">🔗 ${r ? resaLabel(r) : "Réservation supprimée"}</span>
       <button class="btn-action btn-refuse" data-op-unlink="${op.id}" title="Défaire le rapprochement">✗</button></div>`;
   }
-  if (!isCredit(op) || (op.categorie && op.categorie !== "loyer")) return "";
+  if (op.categorie && op.categorie !== "loyer") return "";
   const sugg = bestSuggestion(op);
   // Liste complète des locations, sans limite de date : les plus probables d'abord, puis les autres par arrivée
   const cands = resaCandidates(op).map(c => c.r);
@@ -1399,7 +1406,7 @@ function linkCell(op) {
   const autres = (window._reservationsCache || []).filter(r => !cands.includes(r))
     .sort((a, b) => (b.start || "").localeCompare(a.start || ""));
   const group = (label, list) => list.length ? `<optgroup label="${label}">${list.map(r =>
-    `<option value="${r.id}">${resaLabel(r)}${r.statut === "refusee" ? " (refusée)" : ""}</option>`).join("")}</optgroup>` : "";
+    `<option value="${r.id}">${resaLabel(r)}${estActive(r) ? "" : ` (${STATUT_LABELS[r.statut].toLowerCase()})`}</option>`).join("")}</optgroup>` : "";
   return `${sugg ? `<button class="op-suggest" data-op-link="${op.id}" data-resa="${sugg.id}" title="Relier à cette location">↔ ${resaLabel(sugg)}</button>` : ""}
     <select data-op-resa="${op.id}"><option value="">Relier à une location…</option>
       ${group("Proches de la date du virement", cands)}${group("Autres locations", autres.filter(isLocataire))}${group("Famille/amis", autres.filter(r => !isLocataire(r)))}</select>`;
@@ -1407,7 +1414,7 @@ function linkCell(op) {
 
 const opsYearOf = op => (op.date || "").slice(0, 4);
 const aClasser = op => !op.categorie || op.categorieAuto;
-const aRapprocher = op => isCredit(op) && !op.resaId && (!op.categorie || op.categorie === "loyer");
+const aRapprocher = op => !op.resaId && (op.categorie === "loyer" || (isCredit(op) && !op.categorie));
 
 // Tri du tableau du compte par clic sur l'en-tête : croissant, puis décroissant, puis ordre par défaut (date décroissante)
 let _opsSort = null;   // { key, dir: 1 | -1 }
@@ -1449,8 +1456,8 @@ function renderCompte() {
 
   // Synthèse de la période (mouvements internes exclus)
   const counted = inYear.filter(o => o.categorie !== "interne");
-  const recettes = round2(counted.filter(isCredit).reduce((t, o) => t + o.montant, 0));
-  const depenses = round2(counted.filter(o => !isCredit(o)).reduce((t, o) => t + o.montant, 0));
+  const recettes = round2(counted.filter(isProduit).reduce((t, o) => t + o.montant, 0));
+  const depenses = round2(counted.filter(o => !isProduit(o)).reduce((t, o) => t + o.montant, 0));
   const card = (num, label) => `<div class="stat-card"><div class="stat-card__num" style="font-size:1.5rem;">${num}</div><div class="stat-card__label">${label}</div></div>`;
   document.getElementById("opsSummary").innerHTML = _operations.length
     ? card(euros(recettes), "Recettes") + card(euros(-depenses), "Dépenses") + card(euros(round2(recettes + depenses)), "Solde des mouvements")
@@ -1572,7 +1579,8 @@ function initCompte() {
 
 // ══════════════════════════════════════════════════
 //  TABLEAU DE BORD DES FINANCES
-//  Produits et charges viennent des opérations du compte, au signe du montant et hors
+//  Produits et charges viennent des opérations du compte, au signe du montant (un loyer
+//  remboursé se déduit des loyers) et hors
 //  mouvements internes, comme la synthèse de l'onglet Compte. Un loyer reçu prend l'origine
 //  de la location à laquelle il est relié.
 // ══════════════════════════════════════════════════
@@ -1584,16 +1592,16 @@ const DASH_CHARGE_COLORS = {
   menage: "#0a7ea4", commissions: "#b0306a", frais_bancaires: "#8a9a00", autre_depense: "#8a4fc0",
 };
 
-const sumOps = ops => round2(ops.reduce((t, o) => t + Math.abs(o.montant || 0), 0));
+const sumOps = ops => round2(ops.reduce((t, o) => t + (o.montant || 0), 0));
 
 function dashBilan(ops) {
-  const produits = ops.filter(isCredit), charges = ops.filter(o => !isCredit(o));
+  const produits = ops.filter(isProduit), charges = ops.filter(o => !isProduit(o));
   const detail = [["Loyers", o => o.categorie === "loyer"], ["Apports des propriétaires", o => o.categorie === "apport"],
                   ["Autres recettes", o => o.categorie && !["loyer", "apport"].includes(o.categorie)], ["À classer", o => !o.categorie]]
     .map(([label, test]) => ({ label, value: sumOps(produits.filter(test)) })).filter(d => d.value);
   return [
     { label: "Produits", value: sumOps(produits), color: DASH_COLORS.produits, detail },
-    { label: "Charges",  value: sumOps(charges),  color: DASH_COLORS.charges },
+    { label: "Charges",  value: Math.abs(sumOps(charges)), color: DASH_COLORS.charges },
   ];
 }
 
@@ -1617,12 +1625,12 @@ function dashLocations(entries) {   // entries : [{ origine, value }]
 }
 
 function dashCharges(ops) {
-  const debits = ops.filter(o => !isCredit(o));
-  // Une sortie d'argent classée en recette (loyer remboursé…) compte dans les autres dépenses
+  const debits = ops.filter(o => !isProduit(o));
+  // Une sortie d'argent classée en recette (apport rendu…) compte dans les autres dépenses
   const key = o => !o.categorie ? "" : DASH_CHARGE_COLORS[o.categorie] ? o.categorie : "autre_depense";
   return [...Object.keys(DASH_CHARGE_COLORS), ""].map(id => ({
     label: id ? OP_CAT[id].label : "À classer",
-    value: sumOps(debits.filter(o => key(o) === id)),
+    value: Math.abs(sumOps(debits.filter(o => key(o) === id))),
     color: DASH_CHARGE_COLORS[id] || DASH_COLORS.inconnu,
   }));
 }
@@ -1631,17 +1639,19 @@ let _chartLib = null;
 const _dashCharts = {};
 function drawDashPie(id, slices, format, empty, footer) {
   const card = document.getElementById(id);
-  slices = slices.filter(s => s.value > 0);
-  const total = round2(slices.reduce((t, s) => t + s.value, 0));
-  const pct = v => (v / total).toLocaleString("fr-FR", { style: "percent", maximumFractionDigits: 1 });
+  const rows = slices.filter(s => s.value);      // un remboursement peut rendre une ligne négative : listée, pas dessinée
+  const total = round2(rows.reduce((t, s) => t + s.value, 0));
+  slices = rows.filter(s => s.value > 0);
+  const drawn = slices.reduce((t, s) => t + s.value, 0);
+  const pct = v => v < 0 || !drawn ? "" : (v / drawn).toLocaleString("fr-FR", { style: "percent", maximumFractionDigits: 1 });
   const row = (cls, label, v, part) => `<tr class="${cls}"><td>${label}</td><td class="num">${format(v)}</td><td class="num">${part}</td></tr>`;
-  card.querySelector(".dash-pie").style.display = total ? "" : "none";
-  card.querySelector(".dash-legend").innerHTML = !total ? `<p class="dash-note">${empty}</p>`
-    : `<table class="dash-table">${[...slices].sort((a, b) => b.value - a.value).map(s =>
+  card.querySelector(".dash-pie").style.display = drawn ? "" : "none";
+  card.querySelector(".dash-legend").innerHTML = !rows.length ? `<p class="dash-note">${empty}</p>`
+    : `<table class="dash-table">${[...rows].sort((a, b) => b.value - a.value).map(s =>
         row("", `<span class="dash-dot" style="background:${s.color}"></span>${escHtml(s.label)}`, s.value, pct(s.value))
         + (s.detail || []).map(d => row("dash-sub", escHtml(d.label), d.value, pct(d.value))).join("")).join("")}
       ${footer ? row("dash-total", footer.label, footer.value, "") : row("dash-total", "Total", total, "")}</table>`;
-  if (!total) return;
+  if (!drawn) return;
 
   const data = {
     labels: slices.map(s => s.label),
@@ -1659,6 +1669,21 @@ function drawDashPie(id, slices, format, empty, footer) {
       options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label } } } },
     });
   }
+}
+
+// Loyers dont l'origine est inconnue, listés sous le camembert pour pouvoir les relier dans l'onglet Compte
+function renderInconnus(ops, resas) {
+  const etat = o => {
+    if (!o.resaId) return "Non relié à une location";
+    const r = resas.find(x => x.id === o.resaId);
+    return r ? `Relié à ${resaLabel(r)}, sans origine` : "Relié à une réservation supprimée";
+  };
+  document.getElementById("dashInconnus").innerHTML = !ops.length ? "" : `<h5>Loyers d'origine inconnue (${ops.length})</h5>
+    <table class="dash-table">${[...ops].sort(opsDefaultOrder).map(o => {
+      const motif = opMotif(o);
+      return `<tr><td>${fmt(o.date)}</td><td title="${escHtml(o.libelleComplet)}">${escHtml(o.libelle)}${motif ? `<span class="op-motif">${escHtml(motif)}</span>` : ""}<span class="op-bank">${etat(o)}</span></td><td class="num">${euros(o.montant)}</td></tr>`;
+    }).join("")}</table>
+    <p class="dash-note">À relier à une location dans l'onglet Compte.</p>`;
 }
 
 async function renderDashboard() {
@@ -1679,18 +1704,21 @@ async function renderDashboard() {
 
   const bilan = dashBilan(ops);
   drawDashPie("dashBilan", bilan, euros, noOps, { label: "Solde", value: round2(bilan[0].value - bilan[1].value) });
-  if (document.getElementById("dashLocMode").value === "nombre") {
+  const parNombre = document.getElementById("dashLocMode").value === "nombre";
+  const loyers = ops.filter(o => o.categorie === "loyer");
+  renderInconnus(parNombre ? [] : loyers.filter(o => !loyerOrigine(o, resas)), resas);
+  if (parNombre) {
     drawDashPie("dashLocations", dashLocations(locations
       .filter(r => year === "all" || (r.start || "").startsWith(year))
       .map(r => ({ origine: r.origine || "", value: 1 }))), v => String(v), "Aucune location confirmée sur cette période.");
   } else {
-    drawDashPie("dashLocations", dashLocations(ops.filter(o => isCredit(o) && o.categorie === "loyer")
+    drawDashPie("dashLocations", dashLocations(loyers
       .map(o => ({ origine: loyerOrigine(o, resas), value: o.montant }))), euros, "Aucun loyer encaissé sur cette période.");
   }
   drawDashPie("dashCharges", dashCharges(ops), euros, "Aucune charge sur cette période.");
 
   const n = ops.filter(aClasser).length;
-  note.textContent = "Montants des opérations du compte, à leur date, hors mouvements internes. Le nombre de séjours compte les locations confirmées, à leur date d'arrivée."
+  note.textContent = "Montants des opérations du compte, à leur date, hors mouvements internes ; les loyers remboursés sont déduits. Le nombre de séjours compte les locations confirmées, à leur date d'arrivée."
     + (n ? ` ${n} opération${n > 1 ? "s" : ""} à classer ou à vérifier dans l'onglet Compte.` : "");
 }
 ["dashYear", "dashLocMode"].forEach(id => document.getElementById(id).addEventListener("change", renderDashboard));
@@ -1709,6 +1737,7 @@ function statusBadge(statut) {
     en_attente: { label: "En attente", bg: "#FAEEDA", color: "#633806", border: "#EF9F27" },
     confirmee:  { label: "Confirmée",  bg: "#EAF3DE", color: "#3B6D11", border: "#639922" },
     refusee:    { label: "Refusée",    bg: "#FCEBEB", color: "#A32D2D", border: "#E24B4A" },
+    annulee:    { label: "Annulée",    bg: "#F1EFE8", color: "#5F5E5A", border: "#B4B2A9" },
   };
   const s = map[statut] || map.en_attente;
   return `<span style="padding:2px 8px;border-radius:20px;font-size:0.72rem;font-weight:500;background:${s.bg};color:${s.color};border:1px solid ${s.border}">${s.label}</span>`;
@@ -1718,7 +1747,7 @@ const isLocataire = r => (r.type || "locataire") === "locataire";
 
 function fmt(d) { if (!d) return "—"; const [y,m,j]=d.split("-"); return `${j}/${m}/${y}`; }
 
-const STATUT_ORDER = { en_attente: 0, confirmee: 1, refusee: 2 };
+const STATUT_ORDER = { en_attente: 0, confirmee: 1, refusee: 2, annulee: 3 };
 
 function sortReservations(resas) {
   return [...resas].sort((a, b) => {
@@ -1769,7 +1798,9 @@ const origineKey   = r => isLocataire(r) ? r.origine || "" : FAMILLE_AMIS;
 const origineLabel = r => ORIGINE_LABELS[origineKey(r)] || r.origine || "";
 const origineCell  = r => isLocataire(r) ? escHtml(origineLabel(r))
   : `<span style="padding:2px 8px;border-radius:20px;font-size:0.72rem;font-weight:500;white-space:nowrap;background:#E6F1FB;color:#185FA5;border:1px solid #378ADD">${origineLabel(r)}</span>`;
-const STATUT_LABELS = { en_attente: "En attente", confirmee: "Confirmée", refusee: "Refusée" };
+const STATUT_LABELS = { en_attente: "En attente", confirmee: "Confirmée", refusee: "Refusée", annulee: "Annulée" };
+// Ni refusée ni annulée : la réservation occupe ses dates et compte dans les totaux
+const estActive = r => r.statut !== "refusee" && r.statut !== "annulee";
 
 // Valeur de tri d'une colonne (texte comparé alphabétiquement, dates YYYY-MM-DD / ISO chronologiquement)
 const SORT_VALUE = {
@@ -2040,7 +2071,7 @@ window.refuseResa = async id => {
   catch { showToast("Erreur.","error"); }
 };
 window.deleteResa = async id => {
-  if (!confirm("Supprimer définitivement ?")) return;
+  if (!confirm("Supprimer définitivement ?\nPour une location annulée, choisissez plutôt le statut « Annulée » : ses virements pourront toujours y être reliés.")) return;
   try { await deleteReservation(id); showToast("Supprimée."); if(window._editingId===id)resetAdminForm(); }
   catch { showToast("Erreur.","error"); }
 };
@@ -2198,7 +2229,7 @@ async function renderStats() {
   if (_chartsRendered) return;
   _chartsRendered = true;
 
-  const resas = (window._reservationsCache || []).filter(r => r.statut !== "refusee");
+  const resas = (window._reservationsCache || []).filter(estActive);
   const year  = new Date().getFullYear();
   const thisYear = resas.filter(r => r.start && r.start.startsWith(String(year)));
 

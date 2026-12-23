@@ -62,6 +62,7 @@ function statusBadge(statut) {
     en_attente: { label: "En attente", bg: "#FAEEDA", color: "#633806", border: "#EF9F27" },
     confirmee:  { label: "Confirmée",  bg: "#EAF3DE", color: "#3B6D11", border: "#639922" },
     refusee:    { label: "Refusée",    bg: "#FCEBEB", color: "#A32D2D", border: "#E24B4A" },
+    annulee:    { label: "Annulée",    bg: "#F1EFE8", color: "#5F5E5A", border: "#B4B2A9" },
     famille:    { label: "Famille",    bg: "#E6F1FB", color: "#185FA5", border: "#378ADD" },
   };
   const s = map[statut] || map.en_attente;

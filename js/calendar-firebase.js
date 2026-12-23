@@ -23,9 +23,9 @@ function fmtShort(dateStr) {
 }
 
 const STATUS_LABELS = {
-  fr: { en_attente: "En attente", confirmee: "Non disponible", refusee: "Refusée", ferme: "Non encore ouvert à la location" },
-  en: { en_attente: "Pending",    confirmee: "Not available",  refusee: "Refused",  ferme: "Not yet open for booking" },
-  it: { en_attente: "In attesa",  confirmee: "Non disponibile", refusee: "Rifiutata", ferme: "Non ancora aperto alle prenotazioni" }
+  fr: { en_attente: "En attente", confirmee: "Non disponible", refusee: "Refusée", annulee: "Annulée", ferme: "Non encore ouvert à la location" },
+  en: { en_attente: "Pending",    confirmee: "Not available",  refusee: "Refused", annulee: "Cancelled",  ferme: "Not yet open for booking" },
+  it: { en_attente: "In attesa",  confirmee: "Non disponibile", refusee: "Rifiutata", annulee: "Annullata", ferme: "Non ancora aperto alle prenotazioni" }
 };
 
 function statusLabel(statut) {
@@ -112,7 +112,7 @@ export class FirebaseCalendar {
     this.current.setDate(1);
     this.reservations = [];
     this.unsubscribe = subscribeAll(resas => {
-      const active = resas.filter(r => r.statut !== "refusee");
+      const active = resas.filter(r => r.statut !== "refusee" && r.statut !== "annulee");
       this.reservations = this.apt ? active.filter(r => r.apt === this.apt) : active;
       this._variantMap = null;
       this.render();
@@ -267,7 +267,7 @@ export class CombinedCalendar {
     this.reservations = [];
     loadVacances().then(() => this.render());
     this.unsubscribe = subscribeAll(resas => {
-      this.reservations = resas.filter(r => r.statut !== "refusee");
+      this.reservations = resas.filter(r => r.statut !== "refusee" && r.statut !== "annulee");
       this.render();
     });
   }
