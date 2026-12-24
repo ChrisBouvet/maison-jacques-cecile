@@ -1170,6 +1170,7 @@ const OP_CATEGORIES = [
   { id: "autre_recette",   label: "Autres recettes",               sens: "recette" },
   { id: "energie_elec",    label: "Énergie électrique",            sens: "depense" },
   { id: "energie_fuel",    label: "Énergie fuel",                  sens: "depense" },
+  { id: "energie_bois",    label: "Énergie bois",                  sens: "depense" },
   { id: "eau",             label: "Eau",                           sens: "depense" },
   { id: "internet",        label: "Internet et téléphone",         sens: "depense" },
   { id: "assurance",       label: "Assurance",                     sens: "depense" },
@@ -1188,6 +1189,7 @@ const OP_CAT = Object.fromEntries(OP_CATEGORIES.map(c => [c.id, c]));
 // Catégorie proposée à l'import d'après le libellé (dans l'ordre), puis d'après la catégorie de la banque
 const OP_RULES = [
   { re: /\b(FIOUL|FUEL|MAZOUT)\b/,                                       cat: "energie_fuel" },
+  { re: /\b(BOIS DE CHAUFFAGE|PELLETS?|GRANULES?|BUCHES?|STERES?)\b/,      cat: "energie_bois" },
   { re: /\b(EDF|ENGIE|ENERCOOP)\b/,                                      cat: "energie_elec" },
   { re: /\b(VEOLIA|SAUR|SUEZ)\b|REGIE DES EAUX/,                          cat: "eau" },
   { re: /\b(ORANGE SA|SFR|BOUYGUES TELECOM|FREE MOBILE|FREE TELECOM)\b/,  cat: "internet" },
@@ -1198,7 +1200,7 @@ const OP_RULES = [
   { re: /\bFRAIS\b|COTISATION|COMMISSION/, credit: false,                 cat: "frais_bancaires" },
 ];
 const OP_BANK_RULES = [
-  { re: /ENERGIE/,              cat: null },      // électricité ou fuel : la banque ne le dit pas, à classer
+  { re: /ENERGIE/,              cat: null },      // électricité, fuel ou bois : la banque ne le dit pas, à classer
   { re: /\bEAU\b/,              cat: "eau" },
   { re: /TELEPHONIE|INTERNET/,  cat: "internet" },
   { re: /ASSURANCE/,            cat: "assurance" },
@@ -1208,7 +1210,7 @@ const OP_BANK_RULES = [
 ];
 
 // Ancienne catégorie unique « energie » : remplacée à la lecture par une proposition à confirmer
-// (électricité ou fuel d'après le libellé), sinon l'opération est à classer
+// (électricité, fuel ou bois d'après le libellé), sinon l'opération est à classer
 function migreEnergie(op) {
   if (op.categorie !== "energie") return op;
   const txt = normTxt(op.libelleComplet || op.libelle);
@@ -1601,7 +1603,7 @@ function initCompte() {
 const DASH_COLORS = { produits: "#257de0", charges: "#f47230", abritel: "#257de0", autres: "#f47230", inconnu: "#9E9E9E" };
 // Une couleur fixe par catégorie de charge : elle ne change pas d'une année à l'autre
 const DASH_CHARGE_COLORS = {
-  energie_elec: "#257de0", energie_fuel: "#6d4c41", eau: "#f47230", internet: "#00b894", assurance: "#f2a600",
+  energie_elec: "#257de0", energie_fuel: "#6d4c41", energie_bois: "#c9a27a", eau: "#f47230", internet: "#00b894", assurance: "#f2a600",
   impots: "#ee7fac", taxe_sejour: "#008a17", travaux: "#6a4ce2", equipement: "#ec4647",
   menage: "#0a7ea4", commissions: "#b0306a", frais_bancaires: "#8a9a00", autre_depense: "#8a4fc0",
 };
