@@ -509,6 +509,14 @@
                 <option value="famille/amis">Famille/amis</option>
               </select>
             </div>
+            <div class="form-group">
+              <label>Langue <span style="color:var(--gris);font-size:0.8rem;">(emails, contrat, WhatsApp)</span></label>
+              <select name="lang" id="adminLangSelect">
+                <option value="fr">Français</option>
+                <option value="en">Anglais</option>
+                <option value="it">Italien</option>
+              </select>
+            </div>
           </div>
           <div class="form-row">
             <div class="form-group">
@@ -545,6 +553,12 @@
             <label>
               <input type="checkbox" name="contratHorsSite" id="adminContratHorsSite">
               <span>Contrat déjà fait hors du site (papier, PDF…)</span>
+            </label>
+          </div>
+          <div class="form-group form-group-checkbox" id="adminSendConfirmGroup">
+            <label>
+              <input type="checkbox" name="sendConfirm" id="adminSendConfirm">
+              <span>Envoyer l'email de confirmation au locataire</span>
             </label>
           </div>
           <div class="form-group">
@@ -2106,7 +2120,9 @@ window.editResa = id => {
   document.getElementById("adminPhone").value  = r.phone||"";
   document.getElementById("adminNotes").value  = r.notes||r.message||"";
   document.getElementById("adminOrigineSelect").value = origineKey(r);
-  syncContratField();
+  document.getElementById("adminLangSelect").value = ["fr","en","it"].includes(r.lang) ? r.lang : "fr";
+  document.getElementById("adminSendConfirm").checked = false;
+  syncLocataireFields();
   const petsEl = form.querySelector("input[name='adminPets']");
   if (petsEl) petsEl.checked = r.pets||false;
   document.getElementById("adminContratHorsSite").checked = !!r.contratHorsSite;
@@ -2139,10 +2155,13 @@ function resetAdminForm() {
   placeAdminForm();
 }
 
-// « Contrat hors site » ne concerne que les locations payantes
-function syncContratField() {
-  const famille = document.getElementById("adminOrigineSelect").value === FAMILLE_AMIS;
+// « Contrat hors site » et l'email de confirmation ne concernent que les locations payantes ;
+// l'email n'est proposé que pour une réservation confirmée
+function syncLocataireFields() {
+  const famille  = document.getElementById("adminOrigineSelect").value === FAMILLE_AMIS;
+  const confirmee = document.querySelector("#adminResaForm select[name='statut']").value === "confirmee";
   document.getElementById("adminContratHorsGroup").style.display = famille ? "none" : "";
+  document.getElementById("adminSendConfirmGroup").style.display = !famille && confirmee ? "" : "none";
 }
 
 // Le 1er étage n'est pas loué : seule l'origine « Famille/amis » y est possible
@@ -2152,7 +2171,7 @@ function syncOrigineFromApt() {
   [...sel.options].forEach(o => { o.disabled = famille && o.value !== FAMILLE_AMIS; });
   if (famille) sel.value = FAMILLE_AMIS;
   else if (sel.value === FAMILLE_AMIS) sel.value = "";
-  syncContratField();
+  syncLocataireFields();
 }
 
 function initAdminForm() {
@@ -2161,7 +2180,8 @@ function initAdminForm() {
   const cancelBtn = document.getElementById("adminCancelEditBtn");
   if (!form||!btn) return;
   linkArrivalDeparture(form.querySelector("input[name='start']"), form.querySelector("input[name='end']"));
-  document.getElementById("adminOrigineSelect").addEventListener("change", syncContratField);
+  document.getElementById("adminOrigineSelect").addEventListener("change", syncLocataireFields);
+  form.querySelector("select[name='statut']").addEventListener("change", syncLocataireFields);
   document.getElementById("adminAptSelect").addEventListener("change", syncOrigineFromApt);
   syncOrigineFromApt();
   cancelBtn?.addEventListener("click",resetAdminForm);
@@ -2179,18 +2199,33 @@ function initAdminForm() {
     const origine  = choix===FAMILLE_AMIS?"":choix;
     const pets     = form.querySelector("input[name='adminPets']")?.checked||false;
     const contratHorsSite = type==="locataire" && !!document.getElementById("adminContratHorsSite")?.checked;
+    const lang     = document.getElementById("adminLangSelect").value;
+    const sendConfirm = type==="locataire" && statut==="confirmee" && document.getElementById("adminSendConfirm").checked;
     const adults   = form.querySelector("select[name='adults']")?.value||"2";
     const children = form.querySelector("select[name='children']")?.value||"0";
     if (!start) { showToast("Veuillez saisir la date d'arrivée.","error"); return; }
     if (!end)   { showToast("Veuillez saisir la date de départ.","error"); return; }
     if (start>end) { showToast("La date de départ doit être après l'arrivée.","error"); return; }
-    btn.disabled = true;
+    if (sendConfirm && (!email || !document.getElementById("adminEmail").checkValidity())) {
+      showToast("Veuillez saisir une adresse email valide pour envoyer la confirmation.","error"); return;
+    }
     const editingId = window._editingId;
+    // Alerte si une réservation active existe déjà pour le même appartement et les mêmes dates
+    const libere = st => st==="refusee" || st==="annulee";
+    const doublon = !editingId && !libere(statut) && (window._reservationsCache||[])
+      .find(x => x.apt===apt && x.start===start && x.end===end && !libere(x.statut));
+    if (doublon && !confirm(`Une réservation existe déjà pour ces dates : ${doublon.nom||doublon.tenant||"sans nom"}, ${APT_LABELS[apt]||apt}, du ${fmt(start)} au ${fmt(end)}.\n\nL'ajouter quand même ?`)) return;
+    btn.disabled = true;
     try {
-      const data = {apt,start,end,nom:tenant,tenant,email,phone,adults,children,statut,notes,type,origine,pets,contratHorsSite};
-      if (editingId) { await updateReservation(editingId,data); showToast("Réservation modifiée !","success"); }
-      else           { await addReservation(data); showToast("Réservation ajoutée !","success"); }
+      const data = {apt,start,end,nom:tenant,tenant,email,phone,adults,children,statut,notes,type,origine,pets,contratHorsSite,lang};
+      if (editingId) { await updateReservation(editingId,data); }
+      else           { await addReservation(data); }
+      const fait = editingId ? "Réservation modifiée" : "Réservation ajoutée";
       resetAdminForm();
+      if (!sendConfirm) { showToast(`${fait} !`,"success"); return; }
+      // La réservation est déjà enregistrée : un échec d'envoi est signalé à part
+      try { await sendConfirmationEmail(data); showToast(`${fait}, email envoyé à ${email}.`,"success"); }
+      catch (err) { console.warn("EmailJS error :", err); showToast(`${fait}, mais l'email n'a pas pu être envoyé.`,"error"); }
     } catch(err) { console.error(err); showToast("Erreur d'enregistrement.","error"); }
     finally { btn.disabled=false; }
   });
