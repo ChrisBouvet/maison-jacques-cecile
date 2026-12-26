@@ -268,6 +268,8 @@ ${section(t.wifiTitle, p(t.wifiText) +
       `*${t.floorTitle}* : ${t.apts[d.apt].name}`,
       `*${t.arrival}* : ${formatDate(d.start, d.lang)}, ${formatHeure(d.heure, d.lang)}`,
       `*${t.codeLabel}* : ${d.code || t.noCode}`,
+      `*${t.wifiTitle}* : ${WIFI.nom}`,
+      `*${t.wifiTitle} – ${t.wifiKey.toLowerCase()}* : ${WIFI.cle}`,
       "",
       t.waLink,
       url(d),
