@@ -453,7 +453,7 @@
         <div class="ct-preview" id="contratPreview"></div>
       </div>
 
-      <!-- Fiche de check-in (ouverte par le bouton 🧳 d'une location confirmée rdc/2eme) -->
+      <!-- Fiche de check-in (ouverte par le bouton 🧳 d'une réservation confirmée rdc/2eme) -->
       <div class="admin-form-wrap mt-3" id="checkinWrap" style="display:none;">
         <h4 id="checkinTitle">Fiche de check-in</h4>
         <p style="font-size:0.88rem;color:var(--gris);margin-bottom:1rem;">Données reprises de la réservation, modifiables ici sans la changer. L'email contient la fiche complète ; le message WhatsApp contient l'essentiel et un lien vers la fiche avec photo.</p>
@@ -2759,7 +2759,7 @@ function initContratForm() {
 // ── FICHE DE CHECK-IN ──
 // Textes et rendu : js/checkin-template.js. Le code de la boîte à clefs est lu et enregistré
 // dans prive/checkin (admin uniquement), jamais dans la réservation, lisible publiquement.
-const checkinPossible = r => r.statut === "confirmee" && isLocataire(r)
+const checkinPossible = r => r.statut === "confirmee"   // locataires, famille et amis
                           && (r.apt === "rdc" || r.apt === "2eme") && !(r.end && r.end < todayStr());
 let _checkinResa = null;
 let _checkinCode = null;   // dernier code lu ou enregistré ; null tant qu'il n'a pas pu être lu
