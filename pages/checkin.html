@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="/img/icone-32.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="/img/icone-192.png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <title>Fiche de check-in – Maison Jacques & Cécile</title>
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://maison-jacques-cecile.fr/pages/checkin.html">
+  <meta property="og:title" content="Fiche de check-in – Maison Jacques & Cécile">
+  <meta property="og:image" content="https://maison-jacques-cecile.fr/img/autres/Montgen%C3%A8vre_Hiver.jpg">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:site_name" content="Maison Jacques &amp; Cécile">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://maison-jacques-cecile.fr/img/autres/Montgen%C3%A8vre_Hiver.jpg">
+  <!-- Page privée (lien personnel envoyé au locataire) : pas d'indexation -->
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
+  <!-- Google tag (gtag.js) -->
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-2272FHHMMW"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    // Adresse sans paramètres ni fragment : le code de la boîte à clefs (#c=…) ne part pas dans les statistiques
+    gtag('config', 'G-2272FHHMMW', { page_location: location.origin + location.pathname });
+  </script>
+  <script src="../js/checkin-template.js"></script>
+  <style>
+    body { background: var(--neige); min-height: 100vh; }
+    .ck-header { background: var(--brun); padding: 1rem 1.5rem; text-align: center; }
+    .ck-header a { color: var(--blanc); font-family: 'Cormorant Garamond', serif; font-size: 1.3rem; }
+    .ck-main { max-width: 760px; margin: 0 auto; padding: 1.5rem 1rem 4rem; }
+    .ck-doc { background: #fff; border: 1px solid var(--or-clair); box-shadow: var(--ombre); padding: 1.75rem 1.5rem; }
+    @media print {
+      body { background: #fff; }
+      .ck-header { display: none; }
+      .ck-main { padding: 0; max-width: none; }
+      .ck-doc { border: none; box-shadow: none; padding: 0; }
+    }
+  </style>
+</head>
+<body>
+
+<header class="ck-header">
+  <a href="../index.html">Maison Jacques & Cécile · Montgenèvre</a>
+</header>
+
+<main class="ck-main">
+  <div class="ck-doc" id="ckDoc"></div>
+</main>
+
+<script>
+  // Lien créé par CheckinTemplate.url() : ?apt=rdc|2eme&d=YYYY-MM-DD&h=HH:MM&lang=fr|en|it#c=code
+  (function () {
+    const show = () => {
+      const q = new URLSearchParams(location.search);
+      const d = {
+        apt: q.get("apt"), start: q.get("d"), heure: q.get("h"), lang: q.get("lang"),
+        code: (new URLSearchParams(location.hash.slice(1)).get("c") || "").slice(0, 20)
+      };
+      const doc = document.getElementById("ckDoc");
+      if (!CheckinTemplate.isValid(d)) {
+        doc.innerHTML = "<p>Ce lien est incomplet : merci de nous contacter.</p><p>This link is incomplete: please contact us.</p><p>Questo link è incompleto: la preghiamo di contattarci.</p>";
+        return;
+      }
+      document.documentElement.lang = ["en", "it"].includes(d.lang) ? d.lang : "fr";
+      document.title = CheckinTemplate.title(d.lang) + " – Maison Jacques & Cécile";
+      doc.innerHTML = CheckinTemplate.render(d);
+    };
+    show();
+    window.addEventListener("hashchange", show);
+  })();
+</script>
+</body>
+</html>

@@ -23,6 +23,7 @@
   <link rel="stylesheet" href="../css/apartment.css">
   <link rel="stylesheet" href="../css/contrat.css">
   <script src="../js/contrat-template.js"></script>
+  <script src="../js/checkin-template.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
   <!-- Google tag (gtag.js) -->
@@ -452,6 +453,50 @@
         <div class="ct-preview" id="contratPreview"></div>
       </div>
 
+      <!-- Fiche de check-in (ouverte par le bouton 🧳 d'une location confirmée rdc/2eme) -->
+      <div class="admin-form-wrap mt-3" id="checkinWrap" style="display:none;">
+        <h4 id="checkinTitle">Fiche de check-in</h4>
+        <p style="font-size:0.88rem;color:var(--gris);margin-bottom:1rem;">Données reprises de la réservation, modifiables ici sans la changer. L'email contient la fiche complète ; le message WhatsApp contient l'essentiel et un lien vers la fiche avec photo.</p>
+        <form id="checkinForm" autocomplete="off">
+          <div class="form-row">
+            <div class="form-group">
+              <label>Langue</label>
+              <select name="lang">
+                <option value="fr">Français</option>
+                <option value="en">English</option>
+                <option value="it">Italiano</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Heure d'arrivée</label>
+              <input type="time" name="heure" required>
+            </div>
+            <div class="form-group">
+              <label>Code de la boîte à clefs</label>
+              <input type="text" name="code" maxlength="20" autocomplete="off" spellcheck="false">
+              <p style="font-size:0.8rem;color:var(--gris);margin-top:0.35rem;">Gardé pour les prochaines fiches, dans l'espace privé de l'admin.</p>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Email</label>
+              <input type="email" name="email">
+            </div>
+            <div class="form-group">
+              <label>Téléphone</label>
+              <input type="tel" name="phone">
+            </div>
+          </div>
+        </form>
+        <div style="display:flex;gap:0.75rem;flex-wrap:wrap;">
+          <button type="button" id="checkinEmail" class="btn btn--or">✉ Envoyer par email</button>
+          <button type="button" id="checkinWhatsapp" class="btn btn--or">💬 Ouvrir WhatsApp</button>
+          <button type="button" id="checkinClose" class="btn btn--outline">Fermer</button>
+        </div>
+        <h4 style="margin:1.5rem 0 0;">Aperçu de la fiche</h4>
+        <div class="ct-preview" id="checkinPreview" style="padding:1.5rem;"></div>
+      </div>
+
       <!-- Le formulaire ci-dessous vient ici pendant la modification d'une réservation -->
       <div id="editFormSlot"></div>
       </div><!-- /sub-liste -->
@@ -810,6 +855,7 @@ import { subscribeAll, subscribePeriodesStore, isRangeFermee, linkArrivalDepartu
 import { addReservation, updateReservation, deleteReservation,
          addPeriodeFermee, deletePeriodeFermee,
          hashPassword, setFamilleHash, getProprietaire, setProprietaire,
+         getCheckinConfig, setCheckinConfig,
          newContratToken, createContrat, updateContrat, subscribeContrats,
          subscribeOperations, importOperations, updateOperation, deleteOperation }
                                 from "../js/firebase-db.js";
@@ -956,6 +1002,7 @@ function startAdmin() {
   initPasswordManager();
   initOwnerSettings();
   initContratForm();
+  initCheckinForm();
   subscribeContrats(list => {
     _contrats = list;
     renderTable(window._reservationsCache || []);
@@ -1899,6 +1946,7 @@ function renderTable(resas) {
             <button onclick="validateResa('${r.id}')" class="btn-action btn-confirm" title="Valider">✓</button>
             <button onclick="refuseResa('${r.id}')" class="btn-action btn-refuse" title="Refuser">✗</button>`:""}
           ${contratAGerer(r)&&!r.contratHorsSite&&!(r.end&&r.end<today)?`<button onclick="prepareContrat('${r.id}')" class="btn-action btn-edit" title="Préparer le contrat">📝</button>`:""}
+          ${checkinPossible(r)?`<button onclick="prepareCheckin('${r.id}')" class="btn-action btn-edit" title="Fiche de check-in">🧳</button>`:""}
           ${r.phone?`<button onclick="whatsappResa('${r.id}')" class="btn-action btn-whatsapp" title="Écrire sur WhatsApp">💬</button>`:""}
           <button onclick="editResa('${r.id}')" class="btn-action btn-edit" title="Modifier">✎</button>
           <button onclick="deleteResa('${r.id}')" class="btn-action btn-delete" title="Supprimer">🗑</button>
@@ -2705,6 +2753,102 @@ function initContratForm() {
   document.getElementById("contratClose").addEventListener("click", () => {
     document.getElementById("contratWrap").style.display = "none";
     _contratResaId = null;
+  });
+}
+
+// ── FICHE DE CHECK-IN ──
+// Textes et rendu : js/checkin-template.js. Le code de la boîte à clefs est lu et enregistré
+// dans prive/checkin (admin uniquement), jamais dans la réservation, lisible publiquement.
+const checkinPossible = r => r.statut === "confirmee" && isLocataire(r)
+                          && (r.apt === "rdc" || r.apt === "2eme") && !(r.end && r.end < todayStr());
+let _checkinResa = null;
+let _checkinCode = null;   // dernier code lu ou enregistré ; null tant qu'il n'a pas pu être lu
+
+function checkinData() {
+  const f = document.getElementById("checkinForm"), r = _checkinResa;
+  return { apt: r.apt, start: r.start, nom: (r.nom||r.tenant||"").trim(),
+           lang: f.elements.lang.value, heure: f.elements.heure.value, code: f.elements.code.value.trim() };
+}
+
+function updateCheckinPreview() {
+  if (!_checkinResa) return;
+  const d = checkinData();
+  document.getElementById("checkinPreview").innerHTML = CheckinTemplate.isValid(d)
+    ? CheckinTemplate.render(d) : "<p>Date d'arrivée manquante dans la réservation.</p>";
+}
+
+window.prepareCheckin = async id => {
+  const r = (window._reservationsCache||[]).find(x=>x.id===id);
+  if (!r) return;
+  _checkinResa = r;
+  const f = document.getElementById("checkinForm");
+  f.elements.lang.value  = ["fr","en","it"].includes(r.lang) ? r.lang : "fr";
+  f.elements.heure.value = CheckinTemplate.HEURE_DEFAUT;
+  f.elements.email.value = r.email||"";
+  f.elements.phone.value = r.phone||"";
+  f.elements.code.value  = _checkinCode||"";
+  document.getElementById("checkinTitle").textContent =
+    `Fiche de check-in – ${r.nom||r.tenant||"locataire"} (${APT_LABELS[r.apt]||r.apt}, ${fmt(r.start)} → ${fmt(r.end)})`;
+  updateCheckinPreview();
+  const wrap = document.getElementById("checkinWrap");
+  wrap.style.display = "block";
+  wrap.scrollIntoView({ behavior: "smooth", block: "start" });
+  if (_checkinCode !== null) return;
+  try {
+    _checkinCode = (await getCheckinConfig()).codeBoite || "";
+    if (!f.elements.code.value) f.elements.code.value = _checkinCode;
+    updateCheckinPreview();
+  } catch (e) { console.error(e); showToast("Impossible de lire le code de la boîte à clefs.","error"); }
+};
+
+// Vérifie la fiche avant envoi ; renvoie ses données, ou null si elle est incomplète
+function checkinReady() {
+  if (!_checkinResa) return null;
+  const d = checkinData();
+  if (!CheckinTemplate.isValid(d)) { showToast("Date d'arrivée manquante dans la réservation.","error"); return null; }
+  if (!d.heure) { showToast("Indiquez l'heure d'arrivée.","error"); return null; }
+  if (!d.code)  { showToast("Indiquez le code de la boîte à clefs.","error"); return null; }
+  return d;
+}
+
+async function saveCheckinCode() {
+  const code = document.getElementById("checkinForm").elements.code.value.trim();
+  if (!code || code === _checkinCode) return;
+  try { await setCheckinConfig({ codeBoite: code }); _checkinCode = code; showToast("Code de la boîte à clefs enregistré.","success"); }
+  catch (e) { console.error(e); showToast("Le code n'a pas pu être enregistré.","error"); }
+}
+
+function initCheckinForm() {
+  const f = document.getElementById("checkinForm");
+  f.addEventListener("input", updateCheckinPreview);
+  f.addEventListener("submit", e => e.preventDefault());
+  f.elements.code.addEventListener("change", saveCheckinCode);
+  document.getElementById("checkinEmail").addEventListener("click", async () => {
+    const d = checkinReady();
+    if (!d) return;
+    const to = f.elements.email.value.trim();
+    if (!to || !f.elements.email.checkValidity()) { showToast("Indiquez une adresse email valide.","error"); return; }
+    if (!confirm(`Envoyer la fiche de check-in à ${to} ?`)) return;
+    const btn = document.getElementById("checkinEmail");
+    btn.disabled = true;
+    try {
+      await sendEmail(EMAILJS_CONFIRM_TEMPLATE_ID, {
+        to_email: to, sujet: CheckinTemplate.subject(d.lang), contenu: CheckinTemplate.render(d)
+      });
+      showToast(`Fiche envoyée à ${to}.`,"success");
+    } catch (err) { console.warn("EmailJS error :", err); showToast("La fiche n'a pas pu être envoyée.","error"); }
+    btn.disabled = false;
+  });
+  document.getElementById("checkinWhatsapp").addEventListener("click", () => {
+    const d = checkinReady();
+    if (!d) return;
+    const number = toWhatsAppNumber(f.elements.phone.value);
+    if (!number) { showToast("Numéro non reconnu : ajoutez l'indicatif du pays (ex. +39…).","error"); return; }
+    window.open(`https://wa.me/${number}?text=${encodeURIComponent(CheckinTemplate.whatsappText(d))}`, "_blank", "noopener");
+  });
+  document.getElementById("checkinClose").addEventListener("click", () => {
+    document.getElementById("checkinWrap").style.display = "none";
+    _checkinResa = null;
   });
 }
 

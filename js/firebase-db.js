@@ -153,6 +153,17 @@ export async function setProprietaire(data) {
                { ...data, updatedAt: new Date().toISOString() }, { merge: true });
 }
 
+// Réglages de la fiche de check-in : prive/checkin { codeBoite, updatedAt } (admin uniquement)
+export async function getCheckinConfig() {
+  const snap = await getDoc(doc(db, "prive", "checkin"));
+  return snap.exists() ? snap.data() : {};
+}
+
+export async function setCheckinConfig(data) {
+  await setDoc(doc(db, "prive", "checkin"),
+               { ...data, updatedAt: new Date().toISOString() }, { merge: true });
+}
+
 // ══════════════════════════════════════════════════
 //  CONTRATS DE LOCATION
 //  Document contrats/{jeton} : le jeton aléatoire est l'identifiant envoyé au locataire.

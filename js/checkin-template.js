@@ -1,0 +1,264 @@
+/* ============================================================
+   checkin-template.js — Fiche de check-in envoyée au locataire (fr/en/it, rdc/2eme)
+   Script classique (non module) : expose window.CheckinTemplate.
+   Utilisé par pages/admin.html (aperçu, email, WhatsApp) et pages/checkin.html.
+
+   Données : { apt, lang, start (YYYY-MM-DD), heure (HH:MM), code, nom }
+   Le code de la boîte à clefs n'est JAMAIS écrit ici (dépôt public) : il vient de
+   Firestore (prive/checkin, admin seulement) et voyage dans le fragment (#c=…) du lien.
+   ============================================================ */
+(function () {
+  const SITE_URL = "https://maison-jacques-cecile.fr";
+  const ADRESSE  = "336 rue de l’Église, 05100 Montgenèvre";
+  const TEL      = "+33 6 87 53 49 36";
+  const EMAIL    = "montgenevre.indivision.bouvet@gmail.com";
+  const WHATSAPP = "https://wa.me/33687534936";
+  const HEURE_DEFAUT = "14:00";
+
+  const LOCALES = { fr: "fr-FR", en: "en-GB", it: "it-IT" };
+
+  // Chaque rubrique : [titre, paragraphes…]. {date}, {heure} et {code} sont remplacés au rendu.
+  const TEXTS = {
+    fr: {
+      title:    "Fiche de check-in",
+      subject:  "Votre arrivée à Montgenèvre – Maison Jacques & Cécile",
+      hello:    "Bonjour",
+      intro:    "Votre séjour approche ! Voici toutes les informations utiles pour votre arrivée à la Maison Jacques & Cécile.",
+      signoff:  "Bon voyage et à très bientôt,",
+      map:      "Voir sur la carte",
+      waIntro:  "Voici les informations pour votre arrivée à la Maison Jacques & Cécile.",
+      waLink:   "La fiche complète, avec photo :",
+      codeLabel: "Code de la boîte à clefs",
+      noCode:   "nous vous le communiquerons",
+      arrival:  "Arrivée",
+      adrTitle: "Adresse",
+      adrText:  "L’entrée de la maison se trouve face à la porte de l’église.",
+      floorTitle: "Votre logement",
+      apts: {
+        rdc:    { name: "Appartement du rez-de-chaussée", way: "Une fois entré dans la maison, c’est la première porte sur la gauche." },
+        "2eme": { name: "Appartement du 2e étage", way: "Une fois entré dans la maison, montez l’escalier jusqu’au 2e étage." }
+      },
+      arrTitle: "Date et heure d’arrivée",
+      arrText:  ["Vous êtes attendus le <strong>{date}</strong>, à partir de <strong>{heure}</strong>.",
+                 "Vous arrivez plus tôt ? Prévenez-nous : vous pourrez déposer vos bagages au sous-sol de la maison en attendant {heure}. Si les locataires précédents sont déjà partis et qu’aucun ménage n’est prévu, il est parfois possible d’entrer plus tôt dans l’appartement."],
+      keyTitle: "Clés",
+      keyStreet: "Une boîte à clefs se trouve dans l’ouverture de la porte sur la rue. Elle contient la clé de cette porte.",
+      keyBack:  "Remettez toujours cette clé dans la boîte immédiatement après utilisation : elle sert à toute la maison.",
+      keys: {
+        rdc:    ["2 clés vous attendent dans l’entrée. Chacune ouvre à la fois la porte de l’appartement et la porte sur la rue."],
+        "2eme": ["Un jeu de clés est accroché au clou dans l’escalier : une clé pour la porte du 2e étage et une clé pour la porte sur la rue.",
+                 "Un second jeu se trouve dans la boîte à clefs du palier du 2e étage (même code que la boîte sur la rue)."]
+      },
+      doorTitle: "Porte d’entrée sur la rue",
+      doorText: ["Pour bien fermer la porte, levez la poignée vers le haut.",
+                 "Le soir, vers 22h, les résidents des différents étages peuvent verrouiller la porte en tournant le loquet depuis l’intérieur. Si vous sortez le soir, prenez donc une clé avec vous.",
+                 "Si vous trouvez malgré tout porte close, utilisez la clé de la boîte à clefs sur la rue, puis remettez-la aussitôt dans la boîte."],
+      heatTitle: "Chauffage",
+      heat: {
+        rdc:    ["Le thermostat se trouve derrière la porte du salon. Il règle la température de tout l’appartement à partir de celle du salon."],
+        "2eme": ["La température se règle directement sur chacun des radiateurs, dans chaque pièce."]
+      },
+      skiTitle: "Skis et chaussures",
+      ski: {
+        rdc:    ["Déposez les skis et les chaussures dans le râtelier, sur le palier de la porte d’entrée."],
+        "2eme": ["Déposez les skis et les chaussures dans la descente de la cave ou dans la cave."]
+      },
+      checkTitle: "À votre arrivée, vérifiez l’appartement",
+      checkText: ["Faites le tour de l’appartement et signalez-nous tout problème dans les 24 premières heures, par téléphone, WhatsApp ou email :"]
+    },
+    en: {
+      title:    "Check-in sheet",
+      subject:  "Your arrival in Montgenèvre – Maison Jacques & Cécile",
+      hello:    "Hello",
+      intro:    "Your stay is coming up! Here is everything you need for your arrival at Maison Jacques & Cécile.",
+      signoff:  "Have a good trip and see you soon,",
+      map:      "View on the map",
+      waIntro:  "Here is the information for your arrival at Maison Jacques & Cécile.",
+      waLink:   "The full sheet, with photo:",
+      codeLabel: "Key box code",
+      noCode:   "we will send it to you",
+      arrival:  "Arrival",
+      adrTitle: "Address",
+      adrText:  "The entrance to the house is opposite the front door of the church.",
+      floorTitle: "Your apartment",
+      apts: {
+        rdc:    { name: "Ground-floor apartment", way: "Once inside the house, it is the first door on the left." },
+        "2eme": { name: "2nd-floor apartment", way: "Once inside the house, take the stairs up to the 2nd floor (two floors above street level)." }
+      },
+      arrTitle: "Arrival date and time",
+      arrText:  ["We are expecting you on <strong>{date}</strong>, from <strong>{heure}</strong>.",
+                 "Arriving earlier? Let us know: you can leave your luggage in the basement of the house until {heure}. If the previous guests have already left and no cleaning is planned, it is sometimes possible to enter the apartment earlier."],
+      keyTitle: "Keys",
+      keyStreet: "There is a key box in the opening of the street door. It contains the key to that door.",
+      keyBack:  "Always put this key back in the box immediately after use: it serves the whole house.",
+      keys: {
+        rdc:    ["2 keys are waiting for you in the entrance. Each one opens both the apartment door and the street door."],
+        "2eme": ["A set of keys hangs on the nail in the staircase: one key for the 2nd-floor door and one key for the street door.",
+                 "A second set is in the key box on the 2nd-floor landing (same code as the street key box)."]
+      },
+      doorTitle: "Street door",
+      doorText: ["To close the door properly, lift the handle upwards.",
+                 "In the evening, at around 10 pm, residents of the other floors may lock the door by turning the latch from the inside. If you go out in the evening, please take a key with you.",
+                 "If you still find yourself locked out, use the key from the street key box, then put it straight back in the box."],
+      heatTitle: "Heating",
+      heat: {
+        rdc:    ["The thermostat is behind the living room door. It controls the temperature of the whole apartment, based on that of the living room."],
+        "2eme": ["The temperature is set directly on each radiator, in each room."]
+      },
+      skiTitle: "Skis and boots",
+      ski: {
+        rdc:    ["Please leave skis and boots in the rack on the landing by the entrance door."],
+        "2eme": ["Please leave skis and boots on the way down to the cellar or in the cellar."]
+      },
+      checkTitle: "On arrival, please check the apartment",
+      checkText: ["Take a look around the apartment and report any problem to us within the first 24 hours, by phone, WhatsApp or email:"]
+    },
+    it: {
+      title:    "Scheda di check-in",
+      subject:  "Il suo arrivo a Montgenèvre – Maison Jacques & Cécile",
+      hello:    "Buongiorno",
+      intro:    "Il suo soggiorno si avvicina! Ecco tutte le informazioni utili per il suo arrivo alla Maison Jacques & Cécile.",
+      signoff:  "Buon viaggio e a presto,",
+      map:      "Vedere sulla mappa",
+      waIntro:  "Ecco le informazioni per il suo arrivo alla Maison Jacques & Cécile.",
+      waLink:   "La scheda completa, con foto:",
+      codeLabel: "Codice della cassetta portachiavi",
+      noCode:   "glielo comunicheremo",
+      arrival:  "Arrivo",
+      adrTitle: "Indirizzo",
+      adrText:  "L’ingresso della casa si trova di fronte al portone della chiesa.",
+      floorTitle: "Il suo alloggio",
+      apts: {
+        rdc:    { name: "Appartamento al piano terra", way: "Una volta entrati in casa, è la prima porta a sinistra." },
+        "2eme": { name: "Appartamento al 2° piano", way: "Una volta entrati in casa, salire le scale fino al 2° piano." }
+      },
+      arrTitle: "Data e ora di arrivo",
+      arrText:  ["La aspettiamo <strong>{date}</strong>, a partire dalle <strong>{heure}</strong>.",
+                 "Arriva prima? Ci avvisi: potrà lasciare i bagagli nel seminterrato della casa in attesa delle {heure}. Se gli ospiti precedenti sono già partiti e non sono previste pulizie, a volte è possibile entrare prima nell’appartamento."],
+      keyTitle: "Chiavi",
+      keyStreet: "Una cassetta portachiavi si trova nell’apertura della porta sulla strada. Contiene la chiave di questa porta.",
+      keyBack:  "Rimetta sempre questa chiave nella cassetta subito dopo l’uso: serve a tutta la casa.",
+      keys: {
+        rdc:    ["2 chiavi la aspettano nell’ingresso. Ognuna apre sia la porta dell’appartamento sia la porta sulla strada."],
+        "2eme": ["Un mazzo di chiavi è appeso al chiodo nelle scale: una chiave per la porta del 2° piano e una chiave per la porta sulla strada.",
+                 "Un secondo mazzo si trova nella cassetta portachiavi sul pianerottolo del 2° piano (stesso codice della cassetta sulla strada)."]
+      },
+      doorTitle: "Porta d’ingresso sulla strada",
+      doorText: ["Per chiudere bene la porta, sollevare la maniglia verso l’alto.",
+                 "La sera, verso le 22:00, i residenti dei vari piani possono chiudere la porta girando il chiavistello dall’interno. Se esce la sera, porti quindi una chiave con sé.",
+                 "Se dovesse comunque trovare la porta chiusa, usi la chiave della cassetta portachiavi sulla strada e la rimetta subito nella cassetta."],
+      heatTitle: "Riscaldamento",
+      heat: {
+        rdc:    ["Il termostato si trova dietro la porta del soggiorno. Regola la temperatura di tutto l’appartamento in base a quella del soggiorno."],
+        "2eme": ["La temperatura si regola direttamente su ciascun radiatore, in ogni stanza."]
+      },
+      skiTitle: "Sci e scarponi",
+      ski: {
+        rdc:    ["Lasciare sci e scarponi nella rastrelliera sul pianerottolo della porta d’ingresso."],
+        "2eme": ["Lasciare sci e scarponi nella discesa verso la cantina o in cantina."]
+      },
+      checkTitle: "All’arrivo, controlli l’appartamento",
+      checkText: ["Faccia un giro dell’appartamento e ci segnali qualsiasi problema entro le prime 24 ore, per telefono, WhatsApp o email:"]
+    }
+  };
+
+  const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+
+  function normalize(d) {
+    return {
+      ...d,
+      lang:  TEXTS[d.lang] ? d.lang : "fr",
+      heure: /^([01]\d|2[0-3]):[0-5]\d$/.test(d.heure || "") ? d.heure : HEURE_DEFAUT,
+      code:  String(d.code ?? "").trim(),
+      nom:   String(d.nom ?? "").trim()
+    };
+  }
+
+  const isValid = d => !!d && Object.hasOwn(TEXTS.fr.apts, d.apt) && /^\d{4}-\d{2}-\d{2}$/.test(d.start || "")
+                    && !isNaN(new Date(d.start + "T12:00:00"));
+
+  function formatDate(iso, lang) {
+    const s = new Date(iso + "T12:00:00").toLocaleDateString(LOCALES[lang],
+      { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+    return s;
+  }
+
+  // 14:00 → « 14h » / « 2 pm » / « 14:00 »
+  function formatHeure(hhmm, lang) {
+    const [h, m] = hhmm.split(":");
+    if (lang === "fr") return `${+h}h${m === "00" ? "" : m}`;
+    if (lang === "en") return `${+h % 12 || 12}${m === "00" ? "" : ":" + m} ${+h < 12 ? "am" : "pm"}`;
+    return hhmm;
+  }
+
+  // Lien de la fiche : aucune donnée personnelle ; le code est dans le fragment, que le
+  // navigateur n'envoie pas au serveur (et que la page retire de la mesure d'audience).
+  function url(data) {
+    const d = normalize(data);
+    const q = new URLSearchParams({ apt: d.apt, d: d.start, h: d.heure, lang: d.lang });
+    return `${SITE_URL}/pages/checkin.html?${q}${d.code ? "#c=" + encodeURIComponent(d.code) : ""}`;
+  }
+
+  // Fiche en HTML, styles en ligne pour convenir aussi aux messageries
+  function render(data) {
+    const d = normalize(data), t = TEXTS[d.lang], apt = t.apts[d.apt];
+    const fill = s => s.replaceAll("{date}", esc(formatDate(d.start, d.lang)))
+                       .replaceAll("{heure}", esc(formatHeure(d.heure, d.lang)));
+    const p    = s => `<p style="margin:0 0 8px;color:#2A1F15;">${fill(s)}</p>`;
+    const link = (href, label) => `<a href="${esc(href)}" style="color:#2C4A6E;text-decoration:underline;">${esc(label)}</a>`;
+    let n = 0;
+    const section = (title, body) =>
+      `<div style="border-top:1px solid #E8D5B0;padding:16px 0 8px;">
+<h3 style="margin:0 0 8px;font-family:Georgia,'Times New Roman',serif;font-size:18px;font-weight:bold;color:#5C4A32;">${++n}. ${esc(title)}</h3>
+${body}</div>`;
+    const map = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(ADRESSE);
+
+    return `<div lang="${d.lang}" style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5;color:#2A1F15;max-width:640px;margin:0 auto;">
+<h2 style="margin:0 0 12px;font-family:Georgia,'Times New Roman',serif;font-size:24px;font-weight:bold;color:#5C4A32;">${esc(t.title)}</h2>
+<p style="margin:0 0 8px;color:#2A1F15;">${esc(t.hello)}${d.nom ? " " + esc(d.nom) : ""},</p>
+<p style="margin:0 0 16px;color:#2A1F15;">${esc(t.intro)}</p>
+${section(t.adrTitle, `<p style="margin:0 0 8px;color:#2A1F15;"><strong>Maison Jacques &amp; Cécile<br>${esc(ADRESSE)}</strong></p>` + p(t.adrText) + `<p style="margin:0 0 8px;">${link(map, t.map)}</p>`)}
+${section(t.floorTitle, p(`<strong>${apt.name}</strong>`) + p(apt.way) +
+  `<img src="${SITE_URL}/img/${d.apt}/principale.jpg" alt="${esc(apt.name)}" width="480" style="display:block;width:100%;max-width:480px;height:auto;margin:8px 0;border-radius:6px;">`)}
+${section(t.arrTitle, t.arrText.map(p).join(""))}
+${section(t.keyTitle, p(t.keyStreet) +
+  `<p style="margin:12px 0;padding:12px 16px;background:#F2EDE3;border-left:4px solid #C9A96E;color:#2A1F15;">${esc(t.codeLabel)} : <strong style="font-size:20px;letter-spacing:2px;">${esc(d.code || t.noCode)}</strong></p>` +
+  p(`<strong>${t.keyBack}</strong>`) + t.keys[d.apt].map(p).join(""))}
+${section(t.doorTitle, t.doorText.map(p).join(""))}
+${section(t.heatTitle, t.heat[d.apt].map(p).join(""))}
+${section(t.skiTitle, t.ski[d.apt].map(p).join(""))}
+${section(t.checkTitle, t.checkText.map(p).join("") +
+  `<p style="margin:0 0 8px;">${link("tel:" + TEL.replace(/\s/g, ""), TEL)} · ${link(WHATSAPP, "WhatsApp")} · ${link("mailto:" + EMAIL, EMAIL)}</p>`)}
+<p style="margin:16px 0 0;color:#2A1F15;">${esc(t.signoff)}<br>Christophe<br>${link(SITE_URL, "maison-jacques-cecile.fr")}</p>
+</div>`
+      // style.css part d'une graisse 300 : sans valeur explicite, <strong> n'y paraît pas gras
+      .replaceAll("<strong>", '<strong style="font-weight:bold;">')
+      .replaceAll('<strong style="font-size', '<strong style="font-weight:bold;font-size');
+  }
+
+  // Message WhatsApp : l'essentiel + le lien vers la fiche illustrée
+  function whatsappText(data) {
+    const d = normalize(data), t = TEXTS[d.lang];
+    return [
+      `${t.hello}${d.nom ? " " + d.nom : ""},`,
+      t.waIntro,
+      "",
+      `*${t.adrTitle}* : ${ADRESSE}`,
+      `*${t.floorTitle}* : ${t.apts[d.apt].name}`,
+      `*${t.arrival}* : ${formatDate(d.start, d.lang)}, ${formatHeure(d.heure, d.lang)}`,
+      `*${t.codeLabel}* : ${d.code || t.noCode}`,
+      "",
+      t.waLink,
+      url(d),
+      "",
+      t.signoff,
+      "Christophe"
+    ].join("\n");
+  }
+
+  window.CheckinTemplate = {
+    HEURE_DEFAUT, isValid, url, render, whatsappText,
+    title:   lang => (TEXTS[lang] || TEXTS.fr).title,
+    subject: lang => (TEXTS[lang] || TEXTS.fr).subject
+  };
+})();
