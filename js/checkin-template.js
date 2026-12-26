@@ -13,6 +13,9 @@
   const TEL      = "+33 6 87 53 49 36";
   const EMAIL    = "montgenevre.indivision.bouvet@gmail.com";
   const WHATSAPP = "https://wa.me/33687534936";
+  // Réseau invité, le même que dans l'onglet Infos de pages/famille.html (à modifier aux deux endroits,
+  // avec les QR codes img/wifi/wifi-invite.svg et .png : le PNG sert ici car les messageries n'affichent pas le SVG)
+  const WIFI = { nom: "Livebox-JacquesCecile_invite", cle: "6QAAkfRhvDTYJhEmZh" };
   const HEURE_DEFAUT = "14:00";
 
   const LOCALES = { fr: "fr-FR", en: "en-GB", it: "it-IT" };
@@ -64,7 +67,12 @@
         "2eme": ["Déposez les skis et les chaussures dans la descente de la cave ou dans la cave."]
       },
       checkTitle: "À votre arrivée, vérifiez l’appartement",
-      checkText: ["Faites le tour de l’appartement et signalez-nous tout problème dans les 24 premières heures, par téléphone, WhatsApp ou email :"]
+      checkText: ["Faites le tour de l’appartement et signalez-nous tout problème dans les 24 premières heures, par téléphone, WhatsApp ou email :"],
+      wifiTitle: "Wifi",
+      wifiText: "Connectez-vous au réseau invité de la maison :",
+      wifiName: "Nom",
+      wifiKey:  "Clé",
+      wifiScan: "Ou scannez ce code avec l’appareil photo du téléphone pour vous connecter :"
     },
     en: {
       title:    "Check-in sheet",
@@ -111,7 +119,12 @@
         "2eme": ["Please leave skis and boots on the way down to the cellar or in the cellar."]
       },
       checkTitle: "On arrival, please check the apartment",
-      checkText: ["Take a look around the apartment and report any problem to us within the first 24 hours, by phone, WhatsApp or email:"]
+      checkText: ["Take a look around the apartment and report any problem to us within the first 24 hours, by phone, WhatsApp or email:"],
+      wifiTitle: "Wi-Fi",
+      wifiText: "Connect to the guest network of the house:",
+      wifiName: "Name",
+      wifiKey:  "Key",
+      wifiScan: "Or scan this code with your phone’s camera to connect:"
     },
     it: {
       title:    "Scheda di check-in",
@@ -158,7 +171,12 @@
         "2eme": ["Lasciare sci e scarponi nella discesa verso la cantina o in cantina."]
       },
       checkTitle: "All’arrivo, controlli l’appartamento",
-      checkText: ["Faccia un giro dell’appartamento e ci segnali qualsiasi problema entro le prime 24 ore, per telefono, WhatsApp o email:"]
+      checkText: ["Faccia un giro dell’appartamento e ci segnali qualsiasi problema entro le prime 24 ore, per telefono, WhatsApp o email:"],
+      wifiTitle: "Wi-Fi",
+      wifiText: "Si colleghi alla rete ospiti della casa:",
+      wifiName: "Nome",
+      wifiKey:  "Chiave",
+      wifiScan: "Oppure inquadri questo codice con la fotocamera del telefono per connettersi:"
     }
   };
 
@@ -229,6 +247,9 @@ ${section(t.heatTitle, t.heat[d.apt].map(p).join(""))}
 ${section(t.skiTitle, t.ski[d.apt].map(p).join(""))}
 ${section(t.checkTitle, t.checkText.map(p).join("") +
   `<p style="margin:0 0 8px;">${link("tel:" + TEL.replace(/\s/g, ""), TEL)} · ${link(WHATSAPP, "WhatsApp")} · ${link("mailto:" + EMAIL, EMAIL)}</p>`)}
+${section(t.wifiTitle, p(t.wifiText) +
+  p(`${t.wifiName} : <strong>${WIFI.nom}</strong><br>${t.wifiKey} : <strong>${WIFI.cle}</strong>`) + p(t.wifiScan) +
+  `<img src="${SITE_URL}/img/wifi/wifi-invite.png" alt="QR code wifi ${WIFI.nom}" width="180" height="180" style="display:block;width:180px;height:180px;margin:8px 0;">`)}
 <p style="margin:16px 0 0;color:#2A1F15;">${esc(t.signoff)}<br>Christophe<br>${link(SITE_URL, "maison-jacques-cecile.fr")}</p>
 </div>`
       // style.css part d'une graisse 300 : sans valeur explicite, <strong> n'y paraît pas gras
