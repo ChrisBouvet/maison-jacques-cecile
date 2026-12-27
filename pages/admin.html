@@ -199,7 +199,7 @@
     #financesTable td.fin-partial { color: #a0611b; }
     .resa-subpanel > .admin-form-wrap:first-child { margin-top: 0; }
 
-    /* STATS */
+    /* CARTES CHIFFRÉES ET GRAPHIQUES (Finances) */
     .stats-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
@@ -224,12 +224,6 @@
     }
     .chart-wrap h4 { margin-bottom: 1rem; color: var(--brun-clair); font-size: 1rem; }
     .chart-wrap canvas { max-height: 280px; }
-    .charts-2col {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 1.5rem;
-    }
-    @media (max-width: 700px) { .charts-2col { grid-template-columns: 1fr; } }
 
     /* CONTRATS — coordonnées bancaires et signature du propriétaire */
     .sig-current {
@@ -350,7 +344,6 @@
 
   <nav class="admin-tabs-bar">
     <button class="admin-tab-btn active" data-panel="reservations">📋 Gestion des réservations</button>
-    <button class="admin-tab-btn" data-panel="stats">📊 Statistiques</button>
     <button class="admin-tab-btn" data-panel="finances">💶 Finances</button>
   </nav>
 
@@ -738,46 +731,7 @@
     </div><!-- /panel-reservations -->
 
 
-    <!-- ══ ONGLET 2 : STATISTIQUES ══ -->
-    <div class="admin-panel" id="panel-stats">
-      <h3 style="margin-bottom:0.5rem;">Statistiques</h3>
-      <p style="color:var(--gris);margin-bottom:2rem;">Données de réservation issues de Firebase. Les statistiques de fréquentation du site sont disponibles sur <a href="https://analytics.google.com" target="_blank" rel="noopener" style="color:var(--or);">Google Analytics</a>.</p>
-
-      <!-- KPI Cards -->
-      <div class="stats-grid" id="statsGrid">
-        <div class="stat-card"><div class="stat-card__num" id="statTotal">–</div><div class="stat-card__label">Réservations total</div></div>
-        <div class="stat-card"><div class="stat-card__num" id="statEnAttente">–</div><div class="stat-card__label">En attente</div></div>
-        <div class="stat-card"><div class="stat-card__num" id="statConfirmees">–</div><div class="stat-card__label">Confirmées</div></div>
-        <div class="stat-card"><div class="stat-card__num" id="statOccupRdc">–</div><div class="stat-card__label">Nuits RDC (cette année)</div></div>
-        <div class="stat-card"><div class="stat-card__num" id="statOccup2eme">–</div><div class="stat-card__label">Nuits 2ème (cette année)</div></div>
-        <div class="stat-card"><div class="stat-card__num" id="statDureeAvg">–</div><div class="stat-card__label">Durée moy. séjour (nuits)</div></div>
-      </div>
-
-      <!-- Graphiques -->
-      <div class="charts-2col">
-        <div class="chart-wrap">
-          <h4>Réservations par mois (année en cours)</h4>
-          <canvas id="chartMonths"></canvas>
-        </div>
-        <div class="chart-wrap">
-          <h4>Répartition par origine</h4>
-          <canvas id="chartOrigine"></canvas>
-        </div>
-      </div>
-      <div class="charts-2col">
-        <div class="chart-wrap">
-          <h4>Réservations par appartement</h4>
-          <canvas id="chartApt"></canvas>
-        </div>
-        <div class="chart-wrap">
-          <h4>Taux d'occupation (nuits louées cette année)</h4>
-          <canvas id="chartOccupation"></canvas>
-        </div>
-      </div>
-    </div><!-- /panel-stats -->
-
-
-    <!-- ══ ONGLET 3 : FINANCES ══ -->
+    <!-- ══ ONGLET 2 : FINANCES ══ -->
     <div class="admin-panel" id="panel-finances">
       <div class="resa-subtabs">
         <button type="button" class="fin-subtab-btn active" data-sub="locations">🏠 Locations</button>
@@ -942,7 +896,6 @@ document.querySelectorAll(".admin-tab-btn").forEach(btn => {
     document.querySelectorAll(".admin-panel").forEach(p => p.classList.remove("active"));
     btn.classList.add("active");
     document.getElementById("panel-" + btn.dataset.panel).classList.add("active");
-    if (btn.dataset.panel === "stats") renderStats();
     if (btn.dataset.panel === "finances") { fitFinScroll(); renderDashboard(); }
   });
 });
@@ -2410,106 +2363,6 @@ window.exportReservations = async () => {
   const a    = Object.assign(document.createElement("a"),{href:URL.createObjectURL(blob),download:`reservations-${new Date().toISOString().slice(0,10)}.csv`});
   a.click(); URL.revokeObjectURL(a.href);
 };
-
-// ══════════════════════════════════════════════════
-//  STATISTIQUES
-// ══════════════════════════════════════════════════
-let _chartsRendered = false;
-
-async function renderStats() {
-  if (_chartsRendered) return;
-  _chartsRendered = true;
-
-  const resas = (window._reservationsCache || []).filter(estActive);
-  const year  = new Date().getFullYear();
-  const thisYear = resas.filter(r => r.start && r.start.startsWith(String(year)));
-
-  // KPIs
-  document.getElementById("statTotal").textContent      = resas.length;
-  document.getElementById("statEnAttente").textContent  = resas.filter(r=>r.statut==="en_attente").length;
-  document.getElementById("statConfirmees").textContent = resas.filter(r=>r.statut==="confirmee"&&isLocataire(r)).length;
-
-  function nights(r) {
-    if (!r.start||!r.end) return 0;
-    return Math.max(0, (new Date(r.end)-new Date(r.start))/(1000*60*60*24));
-  }
-
-  const rdcNuits   = thisYear.filter(r=>r.apt==="rdc"  ).reduce((s,r)=>s+nights(r),0);
-  const emeNuits   = thisYear.filter(r=>r.apt==="2eme" ).reduce((s,r)=>s+nights(r),0);
-  const totalNuits = resas.reduce((s,r)=>s+nights(r),0);
-  const avgDuree   = resas.length ? (totalNuits/resas.length).toFixed(1) : "–";
-
-  document.getElementById("statOccupRdc").textContent   = rdcNuits + " n.";
-  document.getElementById("statOccup2eme").textContent  = emeNuits + " n.";
-  document.getElementById("statDureeAvg").textContent   = avgDuree;
-
-  // Chart.js via CDN
-  const { Chart } = await import("https://cdn.jsdelivr.net/npm/chart.js@4/+esm");
-
-  const COLORS = {
-    or:     "#C9A96E",
-    bleu:   "#2C4A6E",
-    brun:   "#6B4226",
-    vert:   "#639922",
-    orange: "#EF9F27",
-    rouge:  "#E24B4A",
-    gris:   "#9E9E9E",
-  };
-
-  // 1 — Réservations par mois (année en cours)
-  const monthsData = Array(12).fill(0);
-  thisYear.forEach(r => { const m = parseInt(r.start?.split("-")[1]||0)-1; if(m>=0) monthsData[m]++; });
-  new Chart(document.getElementById("chartMonths"), {
-    type: "bar",
-    data: {
-      labels: ["Jan","Fév","Mar","Avr","Mai","Jun","Jul","Aoû","Sep","Oct","Nov","Déc"],
-      datasets: [{ label: "Réservations", data: monthsData, backgroundColor: COLORS.or, borderRadius: 4 }]
-    },
-    options: { responsive:true, plugins:{legend:{display:false}}, scales:{y:{beginAtZero:true,ticks:{stepSize:1}}} }
-  });
-
-  // 2 — Répartition par origine (camembert)
-  const origineMap = {};
-  resas.forEach(r => { const o = r.origine||"Non renseignée"; origineMap[o]=(origineMap[o]||0)+1; });
-  new Chart(document.getElementById("chartOrigine"), {
-    type: "doughnut",
-    data: {
-      labels: Object.keys(origineMap),
-      datasets: [{ data: Object.values(origineMap), backgroundColor: [COLORS.or,COLORS.bleu,COLORS.brun,COLORS.vert,COLORS.orange,COLORS.gris] }]
-    },
-    options: { responsive:true, plugins:{legend:{position:"bottom"}} }
-  });
-
-  // 3 — Réservations par appartement (barres)
-  const aptMap = { rdc:0, famille:0, "2eme":0 };
-  resas.forEach(r => { if(aptMap[r.apt]!==undefined) aptMap[r.apt]++; });
-  new Chart(document.getElementById("chartApt"), {
-    type: "bar",
-    data: {
-      labels: ["RDC","1er étage","2ème étage"],
-      datasets: [{ label:"Réservations", data:[aptMap.rdc,aptMap.famille,aptMap["2eme"]], backgroundColor:[COLORS.or,COLORS.bleu,COLORS.brun], borderRadius:4 }]
-    },
-    options: { responsive:true, plugins:{legend:{display:false}}, scales:{y:{beginAtZero:true,ticks:{stepSize:1}}} }
-  });
-
-  // 4 — Taux d'occupation (nuits louées par apt cette année, sur 365)
-  const maxNuits = 365;
-  new Chart(document.getElementById("chartOccupation"), {
-    type: "bar",
-    data: {
-      labels: ["RDC","2ème étage"],
-      datasets: [
-        { label:"Nuits occupées", data:[rdcNuits,emeNuits], backgroundColor:[COLORS.or,COLORS.brun], borderRadius:4 },
-        { label:"Nuits disponibles", data:[maxNuits-rdcNuits,maxNuits-emeNuits], backgroundColor:["rgba(201,169,110,0.15)","rgba(107,66,38,0.15)"], borderRadius:4 }
-      ]
-    },
-    options: {
-      responsive:true, indexAxis:"y",
-      plugins:{legend:{position:"bottom"},tooltip:{callbacks:{label:ctx=>`${ctx.dataset.label}: ${ctx.parsed.x} nuits`}}},
-      scales:{x:{stacked:true,max:maxNuits},y:{stacked:true}}
-    }
-  });
-} // fin renderStats
 
 // ── GESTION MOT DE PASSE FAMILLE ──
 function initPasswordManager() {
