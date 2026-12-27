@@ -1,14 +1,14 @@
 // ══════════════════════════════════════════════════
-//  AVIS DES HÔTES (extraits d'avis Google)
+//  AVIS DES HÔTES (avis Google)
 //  Contenu : img/{appartement}/avis.json. Section masquée s'il n'y a aucun avis.
 // ══════════════════════════════════════════════════
 
 const LANGS = ["fr", "en", "it"];
 
 const T = {
-  lien:    { fr: "Lire les avis complets sur Google", en: "Read the full reviews on Google", it: "Leggi le recensioni complete su Google" },
+  lien:    { fr: "Voir les avis sur Google", en: "See the reviews on Google", it: "Vedi le recensioni su Google" },
   sejour:  { fr: "Séjour en", en: "Stayed in", it: "Soggiorno a" },
-  extrait: { fr: "extrait d'un avis Google", en: "excerpt from a Google review", it: "estratto di una recensione Google" },
+  source:  { fr: "avis Google", en: "Google review", it: "recensione Google" },
   note:    { fr: "Note : {n} sur 5", en: "Rating: {n} out of 5", it: "Voto: {n} su 5" },
   traduit: {
     fr: { fr: "traduit du français", en: "translated from French", it: "tradotto dal francese" },
@@ -39,7 +39,7 @@ function carte(a, lang) {
 
   const legende = el("figcaption", "avis-auteur");
   legende.append(el("strong", "", a.nom));
-  const details = [`${T.sejour[lang]} ${mois(a.sejour, lang)}`, T.extrait[lang]];
+  const details = [`${T.sejour[lang]} ${mois(a.sejour, lang)}`, T.source[lang]];
   if (a[lang] && a.langue !== lang) details.push(T.traduit[a.langue][lang]);
   legende.append(el("span", "", details.join(" · ")));
 
