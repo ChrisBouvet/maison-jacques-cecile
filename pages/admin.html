@@ -179,6 +179,21 @@
     #opsTable textarea.op-comment { width: 11rem; min-height: 2.1rem; padding: 0.25rem 0.35rem; border: 1px solid var(--or-clair); border-radius: 4px; font-family: 'Jost', sans-serif; font-size: 0.8rem; background: var(--blanc); resize: vertical; field-sizing: content; }
     #opsTable textarea.op-comment:placeholder-shown { border-style: dashed; }
     #opsTable .op-suggest { font-size: 0.75rem; padding: 2px 8px; border-radius: 20px; border: 1px dashed var(--or); background: var(--blanc); color: var(--brun); cursor: pointer; font-family: 'Jost', sans-serif; margin-bottom: 4px; }
+    #opsTable .op-docs { display: block; margin-top: 4px; font-size: 0.8rem; padding: 3px 10px; border-radius: 20px; border: 1px dashed var(--or-clair); background: var(--blanc); color: var(--brun); cursor: pointer; font-family: 'Jost', sans-serif; }
+    #opsTable .op-docs:hover { background: var(--creme); }
+    #opsTable .op-docs--some { border: 1px solid var(--or); background: var(--creme); font-weight: 500; }
+    .docs-dialog { margin: auto; width: min(34rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); overflow: auto; padding: 1.5rem; border: 1px solid var(--or-clair); border-radius: var(--radius); background: var(--blanc); color: var(--texte); }
+    .docs-dialog::backdrop { background: rgba(44,30,15,0.45); }
+    .docs-dialog [hidden] { display: none; }
+    .docs-op { font-size: 0.88rem; color: var(--brun-clair); margin: 0.25rem 0 1rem; }
+    .docs-list { list-style: none; padding: 0; margin: 0 0 1rem; }
+    .docs-list li { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.5rem 0; border-bottom: 1px solid var(--creme); font-size: 0.9rem; }
+    .docs-list a { overflow-wrap: anywhere; min-width: 0; }
+    .docs-list .docs-empty { color: var(--gris); font-style: italic; }
+    .docs-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+    .docs-status { margin-top: 0.75rem; font-size: 0.88rem; min-height: 1.4em; }
+    .docs-status--error { color: #A32D2D; }
+    @media (hover: hover) and (pointer: fine) { .docs-dialog .docs-camera { display: none; } }
     #opsTable .op-suggest:hover { background: var(--creme); }
     #financesTable td.fin-paid { color: #3B6D11; }
     #financesTable td.fin-partial { color: #a0611b; }
@@ -811,6 +826,7 @@
             <option value="">Toutes les opérations</option>
             <option value="aclasser">À classer ou à vérifier</option>
             <option value="arapprocher">Virements à rapprocher</option>
+            <option value="sansjustif">Dépenses sans justificatif</option>
           </select>
           <input type="search" id="opsSearch" class="resa-search" placeholder="🔍 Rechercher…" aria-label="Rechercher dans les opérations">
         </div>
@@ -855,7 +871,8 @@
 // ══════════════════════════════════════════════════
 import { initializeApp, getApps, getApp }
                                 from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged }
+import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged,
+         initializeAuth, inMemoryPersistence, browserPopupRedirectResolver }
                                 from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { getFirestore, collection, addDoc, getDocs, doc, updateDoc, deleteDoc,
          query, orderBy, onSnapshot, where, deleteField }
@@ -867,8 +884,11 @@ import { addReservation, updateReservation, deleteReservation,
          hashPassword, setFamilleHash, getProprietaire, setProprietaire,
          getCheckinConfig, setCheckinConfig,
          newContratToken, createContrat, updateContrat, subscribeContrats,
-         subscribeOperations, importOperations, updateOperation, deleteOperation }
+         subscribeOperations, importOperations, updateOperation, deleteOperation,
+         addOperationDocument, removeOperationDocument }
                                 from "../js/firebase-db.js";
+import { initJustificatifs, DRIVE_SCOPE }
+                                from "../js/justificatifs.js";
 
 const FIREBASE_CONFIG = {
   apiKey:            "AIzaSyA9CAebB6SzWUY5jJkpMWRxY3X0GlGtQeU",
@@ -1002,6 +1022,7 @@ function startAdmin() {
     _operations = ops.map(migreEnergie);
     _opsLoaded = true;
     renderCompte();
+    _justificatifs?.refresh();
     renderFinances();
     renderDashboard();
   });
@@ -1498,6 +1519,9 @@ function linkCell(op) {
 
 const opsYearOf = op => (op.date || "").slice(0, 4);
 const aClasser = op => !op.categorie || op.categorieAuto;
+const nbDocs = op => (op.documents || []).length;
+const sansJustif = op => !isProduit(op) && op.categorie !== "interne" && !nbDocs(op);
+const OPS_STATES = { aclasser: op => aClasser(op), arapprocher: op => aRapprocher(op), sansjustif: sansJustif };
 const aRapprocher = op => !op.resaId && (op.categorie === "loyer" || (isCredit(op) && !op.categorie));
 
 // Tri du tableau du compte par clic sur l'en-tête : croissant, puis décroissant, puis ordre par défaut (date décroissante)
@@ -1553,7 +1577,7 @@ function renderCompte() {
   const q = normTxt(document.getElementById("opsSearch").value.trim());
   const list = inYear
     .filter(o => !cat || (cat === "none" ? !o.categorie : o.categorie === cat))
-    .filter(o => !state || (state === "aclasser" ? aClasser(o) : aRapprocher(o)))
+    .filter(o => !state || OPS_STATES[state](o))
     .filter(o => !q || normTxt(`${o.libelleComplet} ${o.banqueCategorie} ${o.banqueSousCategorie} ${o.montant} ${o.commentaire || ""}`).includes(q))
     .sort(opsCompare);
   document.querySelectorAll("#opsTable th.sortable").forEach(th => {
@@ -1572,7 +1596,8 @@ function renderCompte() {
     const motif = opMotif(op);
     const bank = [op.banqueCategorie, op.banqueSousCategorie].filter(Boolean).join(" › ");
     return `<tr>
-      <td style="white-space:nowrap;">${fmt(op.date)}</td>
+      <td style="white-space:nowrap;">${fmt(op.date)}
+        <button type="button" class="op-docs${nbDocs(op) ? " op-docs--some" : ""}" data-op-docs="${op.id}" title="Justificatifs (factures, tickets…)" aria-label="Justificatifs : ${nbDocs(op)}">📎 ${nbDocs(op) || "+"}</button></td>
       <td title="${escHtml(op.libelleComplet)}">${escHtml(op.libelle)}
         ${motif ? `<span class="op-motif">${escHtml(motif)}</span>` : ""}
         ${bank ? `<span class="op-bank">Banque : ${escHtml(bank)}</span>` : ""}</td>
@@ -1596,7 +1621,41 @@ async function linkOperation(id, resaId) {
   catch (e) { console.error(e); showToast("Erreur.", "error"); }
 }
 
+// Les justificatifs vont dans le Drive de l'indivision, pas dans celui du compte admin. Le jeton est demandé
+// par une seconde instance Firebase, gardée en mémoire seulement : la session de l'admin n'est pas touchée.
+const DRIVE_EMAIL = "montgenevre.indivision.bouvet@gmail.com";
+const driveAuth = initializeAuth(initializeApp(FIREBASE_CONFIG, "drive"),
+  { persistence: inMemoryPersistence, popupRedirectResolver: browserPopupRedirectResolver });
+
+async function connectDrive() {
+  const p = new GoogleAuthProvider();
+  p.addScope(DRIVE_SCOPE);
+  p.setCustomParameters({ login_hint: DRIVE_EMAIL });
+  try {
+    const result = await signInWithPopup(driveAuth, p);
+    if (result.user.email !== DRIVE_EMAIL) throw new Error(`Choisissez le compte Google ${DRIVE_EMAIL}.`);
+    const token = GoogleAuthProvider.credentialFromResult(result)?.accessToken;
+    if (!token) throw new Error("Google n'a pas donné l'accès à Drive.");
+    return token;
+  } catch (e) {
+    const msg = {
+      "auth/popup-blocked": "Le navigateur a bloqué la fenêtre Google : autorisez les fenêtres pop-up pour ce site.",
+      "auth/popup-closed-by-user": "Connexion à Google Drive annulée.",
+    }[e.code];
+    throw msg ? new Error(msg) : e;
+  }
+}
+let _justificatifs = null;
+
 function initCompte() {
+  _justificatifs = initJustificatifs({
+    getOperation: id => _operations.find(o => o.id === id),
+    describe: op => `${fmt(op.date)} · ${op.libelle} · ${euros(op.montant)}`,
+    connect: connectDrive,
+    account: DRIVE_EMAIL,
+    addDocument: addOperationDocument,
+    removeDocument: removeOperationDocument,
+  });
   document.getElementById("opsFile").addEventListener("change", async e => {
     const file = e.target.files[0];
     _opsPending = null;
@@ -1655,8 +1714,11 @@ function initCompte() {
       }
       else if (b.dataset.opLink) await linkOperation(b.dataset.opLink, b.dataset.resa);
       else if (b.dataset.opUnlink) await updateOperation(b.dataset.opUnlink, { resaId: null });
+      else if (b.dataset.opDocs) _justificatifs.open(b.dataset.opDocs);
       else if (b.dataset.opDel) {
-        if (!confirm("Supprimer cette opération ? Elle reviendra si le relevé est importé à nouveau.")) return;
+        const n = nbDocs(_operations.find(o => o.id === b.dataset.opDel) || {});
+        if (!confirm("Supprimer cette opération ? Elle reviendra si le relevé est importé à nouveau."
+          + (n ? " Ses justificatifs resteront dans Google Drive, mais ne lui seront plus reliés." : ""))) return;
         await deleteOperation(b.dataset.opDel);
         showToast("Opération supprimée.");
       }

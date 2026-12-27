@@ -6,7 +6,7 @@ import { getFirestore,
          collection, addDoc, getDocs,
          doc, getDoc, updateDoc, deleteDoc, setDoc,
          query, orderBy, where,
-         onSnapshot, serverTimestamp, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+         onSnapshot, serverTimestamp, writeBatch, arrayUnion, arrayRemove } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
 const FIREBASE_CONFIG = {
   apiKey:            "AIzaSyA9CAebB6SzWUY5jJkpMWRxY3X0GlGtQeU",
@@ -256,4 +256,13 @@ export async function updateOperation(id, data) {
 
 export async function deleteOperation(id) {
   await deleteDoc(doc(db, COL_OPERATIONS, id));
+}
+
+// Justificatifs d'une opération : les fichiers sont dans Google Drive (cf. js/justificatifs.js)
+export async function addOperationDocument(id, document) {
+  await updateDoc(doc(db, COL_OPERATIONS, id), { documents: arrayUnion(document) });
+}
+
+export async function removeOperationDocument(id, document) {
+  await updateDoc(doc(db, COL_OPERATIONS, id), { documents: arrayRemove(document) });
 }
