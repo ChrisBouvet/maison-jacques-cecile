@@ -369,6 +369,29 @@
 }
 .extra-photo:hover img { transform: scale(1.06); }
 
+/* ── AVIS DES HÔTES ── */
+.avis-section { margin-top: 3rem; }
+.avis-section h3 { font-size: 1.5rem; margin-bottom: 1.25rem; }
+.avis-carte {
+  margin: 0 0 1rem;
+  padding: 1.5rem;
+  background: var(--creme);
+  border: 1px solid var(--or-clair);
+  border-radius: var(--radius);
+}
+.avis-etoiles { color: var(--or); letter-spacing: 0.15em; }
+.avis-texte {
+  font-family: 'Cormorant Garamond', serif;
+  font-style: italic;
+  font-size: 1.35rem;
+  line-height: 1.5;
+  color: var(--brun);
+  margin: 0.5rem 0 1rem;
+}
+.avis-auteur strong { display: block; color: var(--brun); font-size: 0.95rem; font-weight: 500; }
+.avis-auteur span { font-size: 0.8rem; color: var(--brun-clair); }
+.avis-lien { font-size: 0.88rem; color: var(--brun); text-decoration: underline; }
+
 /* ── LIGHTBOX (plein écran) ── */
 .lightbox {
   position: fixed;

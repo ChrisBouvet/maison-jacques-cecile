@@ -54,6 +54,8 @@ Firestore security rules are in `firestore.rules` at repo root. The file is mean
 
 **Photo galleries** (`js/extra-gallery.js`): each apartment has a fixed set of "named" photos (`principale`, `sejour`, `cuisine`, `chambre-1`, `chambre-2`, hardcoded in the page HTML) captioned via a per-folder `img/{rdc,2eme}/captions.json` (keyed by filename stem, each with `fr`/`en`/`it` captions). Static hosting can't list directories, so the "extra" gallery finds images by sending `HEAD` requests for `extra-1.jpg` … `extra-30.jpg` (gaps allowed; `.jpg` only, max 30). Adding a photo means dropping the file with the exact name in `img/{rdc,2eme}/` and adding its caption entry to that folder's `captions.json`. Each image folder has a `README.md` explaining this naming to non-developers.
 
+**Guest reviews** (`js/avis.js`): short excerpts of Google reviews, read from `img/{rdc,2eme}/avis.json` (`lien` to the Google listing, and `avis`: `[{nom, note, sejour: "YYYY-MM", langue, fr, en, it}]`, `langue` being the original language; other languages are labelled as translated). Shown by a `#avisSection` element with `data-folder`, currently only on `rdc.html`; the section stays hidden when the file is missing or empty.
+
 ## Conventions specific to this repo
 
 - CSS is split by scope: `css/style.css` (shared/global), `css/home.css` (home page only), `css/apartment.css` (rdc/2eme pages), `css/famille.css` (family page). Check which stylesheet a page includes before adding rules.

@@ -1,9 +1,11 @@
 import { initCalendars, initResaForms } from "./calendar-firebase.js";
 import { applyMainCaptions, initExtraGallery, initLightbox } from "./extra-gallery.js";
+import { initAvis } from "./avis.js";
 
 document.addEventListener("DOMContentLoaded", () => {
   initCalendars();
   initResaForms();
+  initAvis();
   initLightbox();  // attache le zoom sur les 5 photos nommées
 
   const section = document.getElementById("extraGallerySection");
