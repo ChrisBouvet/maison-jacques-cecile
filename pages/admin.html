@@ -37,12 +37,7 @@
   <style>
     /* ── Tableau récapitulatif des réservations : recherche, tri, lignes par page ── */
     .resa-toolbar { display: flex; justify-content: flex-end; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 0.25rem; }
-    .resa-views { display: flex; margin-right: auto; }
-    .resa-view-btn { padding: 0.45rem 0.9rem; border: 1px solid var(--or-clair); background: var(--blanc); color: var(--gris); font-family: 'Jost', sans-serif; font-size: 0.85rem; cursor: pointer; }
-    .resa-view-btn:first-child { border-radius: var(--radius) 0 0 var(--radius); }
-    .resa-view-btn:last-child { border-radius: 0 var(--radius) var(--radius) 0; border-left: none; }
-    .resa-view-btn:hover { color: var(--brun); }
-    .resa-view-btn.active { background: var(--or); border-color: var(--or); color: #fff; }
+    .resa-view { margin-right: auto; padding: 0.45rem 0.75rem; border: 1px solid var(--or-clair); border-radius: var(--radius); background: var(--blanc); font-family: 'Jost', sans-serif; font-size: 0.88rem; }
     .resa-search { width: 260px; max-width: 100%; padding: 0.45rem 0.75rem; border: 1px solid var(--or-clair); border-radius: var(--radius); font-family: 'Jost', sans-serif; font-size: 0.88rem; }
     .resa-footer { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin-top: 1rem; }
     .resa-footer .pagination { margin-top: 0; justify-content: flex-start; }
@@ -364,10 +359,10 @@
 
       <!-- Tableau récap -->
       <div class="resa-toolbar">
-        <div class="resa-views" role="group" aria-label="Réservations affichées">
-          <button type="button" class="resa-view-btn active" data-view="avenir" aria-pressed="true">À venir et en cours</button>
-          <button type="button" class="resa-view-btn" data-view="toutes" aria-pressed="false">Toutes</button>
-        </div>
+        <select id="resaView" class="resa-view" aria-label="Réservations affichées" autocomplete="off">
+          <option value="avenir" selected>À venir et en cours</option>
+          <option value="toutes">Toutes</option>
+        </select>
         <input type="search" id="resaSearch" class="resa-search" placeholder="🔍 Rechercher…" aria-label="Rechercher dans les réservations">
       </div>
       <div style="overflow-x:auto;">
@@ -385,8 +380,8 @@
       <div class="resa-footer">
         <div class="pagination" id="reservationPagination"></div>
         <label class="resa-pagesize">Lignes par page
-          <select id="resaPageSize">
-            <option value="5" selected>5</option><option value="10">10</option><option value="20">20</option><option value="50">50</option>
+          <select id="resaPageSize" autocomplete="off">
+            <option value="5">5</option><option value="10">10</option><option value="20">20</option><option value="50" selected>50</option>
           </select>
         </label>
       </div>
@@ -1828,10 +1823,10 @@ async function renderDashboard() {
 // ══════════════════════════════════════════════════
 //  TABLE DES RÉSERVATIONS
 // ══════════════════════════════════════════════════
-let _pageSize = 5;
+let _pageSize = 50;
 let _currentPage = 1;
 let _sort = null;          // { key, dir: 1 | -1 } ; null = ordre par défaut de la vue (voir applySort)
-let _view = "avenir";      // "avenir" (en cours et à venir, sans les refusées/annulées) | "toutes"
+let _view = "avenir";      // "avenir" (en cours et à venir, sans les refusées/annulées) | "toutes" | "2026"… (année d'arrivée)
 let _search = "";
 const APT_LABELS = { famille: "1er étage – Famille", rdc: "RDC", "2eme": "2e étage" };
 
@@ -1917,9 +1912,9 @@ const SORT_VALUE = {
   modif:   r => lastModif(r)
 };
 const collator = new Intl.Collator("fr", { sensitivity: "base", numeric: true });
-// Ordre par défaut : chronologique dans la vue « à venir », statut puis arrivée dans la vue « toutes »
+// Ordre par défaut : statut puis arrivée dans la vue « toutes », chronologique dans les autres (à venir, année)
 function applySort(resas) {
-  if (!_sort && _view === "avenir")
+  if (!_sort && _view !== "toutes")
     return [...resas].sort((a, b) => (a.start || "").localeCompare(b.start || "") || (a.end || "").localeCompare(b.end || ""));
   if (!_sort) return sortReservations(resas);
   const val = SORT_VALUE[_sort.key];
@@ -1944,16 +1939,35 @@ function matchesSearch(r, q) {
 // En cours ou à venir : le jour du départ compte encore comme en cours
 const estAVenir = r => estActive(r) && !(r.end && r.end < todayStr());
 
+// Année d'une réservation : celle de son arrivée
+const resaYearOf = r => /^\d{4}-/.test(r.start || "") ? r.start.slice(0, 4) : "";
+const dansLaVue  = r => _view === "toutes" || (_view === "avenir" ? estAVenir(r) : resaYearOf(r) === _view);
+
+// Années présentes dans les réservations, à la fin de la liste des vues (la plus récente d'abord).
+// La liste n'est refaite que si les années changent, pour ne pas la refermer à chaque mise à jour en direct.
+function updateViewYears(resas) {
+  const sel = document.getElementById("resaView");
+  const years = [...new Set(resas.map(resaYearOf).filter(Boolean))].sort().reverse();
+  if (sel.dataset.years !== years.join()) {
+    sel.dataset.years = years.join();
+    [...sel.options].slice(2).forEach(o => o.remove());
+    years.forEach(y => sel.add(new Option(y, y)));
+  }
+  if (![...sel.options].some(o => o.value === _view)) _view = "avenir";   // année qui n'a plus de réservation
+  sel.value = _view;
+}
+
 function renderTable(resas) {
   const tbody = document.getElementById("reservationTableBody");
   if (!tbody) return;
   window._reservationsCache = sortReservations(resas || []);
+  updateViewYears(window._reservationsCache);
   document.querySelectorAll("#reservationTable th.sortable").forEach(th => {
     th.classList.toggle("asc",  _sort?.key === th.dataset.sort && _sort.dir === 1);
     th.classList.toggle("desc", _sort?.key === th.dataset.sort && _sort.dir === -1);
   });
   const q = normalize(_search.trim());
-  const sorted = applySort(window._reservationsCache.filter(r => (_view === "toutes" || estAVenir(r)) && matchesSearch(r, q)));
+  const sorted = applySort(window._reservationsCache.filter(r => dansLaVue(r) && matchesSearch(r, q)));
   if (sorted.length === 0) {
     tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;color:var(--gris);font-style:italic;padding:1.5rem;">${_view === "avenir"
       ? (q ? "Aucune réservation à venir ne correspond à la recherche." : "Aucune réservation à venir.")
@@ -2023,23 +2037,19 @@ document.querySelectorAll("#reservationTable th.sortable").forEach(th => th.addE
   renderTable(window._reservationsCache || []);
 }));
 // Choix de la vue : on repart de son ordre par défaut
-document.querySelectorAll(".resa-view-btn").forEach(btn => btn.addEventListener("click", () => {
-  _view = btn.dataset.view;
-  document.querySelectorAll(".resa-view-btn").forEach(b => {
-    b.classList.toggle("active", b === btn);
-    b.setAttribute("aria-pressed", b === btn);
-  });
+document.getElementById("resaView").addEventListener("change", e => {
+  _view = e.target.value;
   _sort = null;
   _currentPage = 1;
   renderTable(window._reservationsCache || []);
-}));
+});
 document.getElementById("resaSearch")?.addEventListener("input", e => {
   _search = e.target.value;
   _currentPage = 1;
   renderTable(window._reservationsCache || []);
 });
 document.getElementById("resaPageSize")?.addEventListener("change", e => {
-  _pageSize = parseInt(e.target.value, 10) || 5;
+  _pageSize = parseInt(e.target.value, 10) || 50;
   _currentPage = 1;
   renderTable(window._reservationsCache || []);
 });
