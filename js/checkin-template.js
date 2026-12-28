@@ -233,6 +233,8 @@
     // Photos dans img/maison (adresse complète : la fiche part aussi par email)
     const photo = (file, alt, width) =>
       `<img src="${SITE_URL}/img/maison/${file}" alt="${esc(alt)}" width="${width}" style="display:block;width:100%;max-width:${width}px;height:auto;margin:8px 0 12px;border-radius:6px;">`;
+    // Clés de l'appartement : au 2e, sous la photo de la porte (rubrique logement) ; au rdc, dans la rubrique Clés
+    const aptKeys = t.keys[d.apt].map(p).join("");
     let n = 0;
     const section = (title, body) =>
       `<div style="border-top:1px solid #E8D5B0;padding:16px 0 8px;">
@@ -248,9 +250,10 @@ ${section(t.arrTitle, t.arrText.map(p).join(""))}
 ${section(t.adrTitle, `<p style="margin:0 0 8px;color:#2A1F15;"><strong>Maison Jacques &amp; Cécile<br>${esc(ADRESSE)}</strong></p>` + p(t.adrText) + `<p style="margin:0 0 8px;">${link(map, t.map)}</p>`)}
 ${section(t.keyTitle, p(t.keyStreet) +
   `<p style="margin:12px 0;padding:12px 16px;background:#F2EDE3;border-left:4px solid #C9A96E;color:#2A1F15;">${esc(t.codeLabel)} : <strong style="font-size:20px;letter-spacing:2px;">${esc(d.code || t.noCode)}</strong></p>` +
-  p(`<strong>${t.keyBack}</strong>`) + t.keys[d.apt].map(p).join(""))}
+  p(`<strong>${t.keyBack}</strong>`) + (d.apt === "2eme" ? "" : aptKeys))}
 ${section(t.floorTitle, p(`<strong>${apt.name}</strong>`) + p(apt.way) +
-  photo(`porte-${d.apt}.jpg`, `${t.aptDoorAlt} – ${apt.name}`, 260))}
+  photo(`porte-${d.apt}.jpg`, `${t.aptDoorAlt} – ${apt.name}`, 260) +
+  (d.apt === "2eme" ? aptKeys : ""))}
 ${section(t.doorTitle, p(t.doorText[0]) + photo("porte-rue-fermeture.jpg", t.closeAlt, 480) +
   t.doorText.slice(1).map(p).join(""))}
 ${section(t.heatTitle, t.heat[d.apt].map(p).join(""))}
