@@ -57,7 +57,7 @@
       doorTitle: "Porte d’entrée sur la rue",
       doorText: ["Pour bien fermer la porte, levez la poignée vers le haut.",
                  "Le soir, vers 22h, les résidents des différents étages peuvent verrouiller la porte en tournant le loquet depuis l’intérieur. Si vous sortez le soir, prenez donc une clé avec vous.",
-                 "Si vous trouvez malgré tout porte close, utilisez la clé de la boîte à clefs sur la rue, puis remettez-la aussitôt dans la boîte."],
+                 "Si vous trouvez malgré tout porte close, utilisez la clé de la boîte à clefs sur la rue, <strong>puis remettez-la aussitôt dans la boîte</strong>."],
       heatTitle: "Chauffage",
       heat: {
         rdc:    ["Le thermostat se trouve derrière la porte du salon. Il règle la température de tout l’appartement à partir de celle du salon."],
@@ -66,7 +66,7 @@
       skiTitle: "Skis et chaussures",
       ski: {
         rdc:    ["Déposez les skis et les chaussures dans le râtelier, sur le palier de la porte d’entrée."],
-        "2eme": ["Déposez les skis et les chaussures dans la descente de la cave ou dans la cave."]
+        "2eme": ["Déposez les skis et les chaussures dans la descente de la cave. <strong>Ne jamais monter les chaussures de ski.</strong>"]
       },
       checkTitle: "À votre arrivée, vérifiez l’appartement",
       checkText: ["Faites le tour de l’appartement et signalez-nous tout problème dans les 24 premières heures, par téléphone, WhatsApp ou email :"],
@@ -111,7 +111,7 @@
       doorTitle: "Street door",
       doorText: ["To close the door properly, lift the handle upwards.",
                  "In the evening, at around 10 pm, residents of the other floors may lock the door by turning the latch from the inside. If you go out in the evening, please take a key with you.",
-                 "If you still find yourself locked out, use the key from the street key box, then put it straight back in the box."],
+                 "If you still find yourself locked out, use the key from the street key box, <strong>then put it straight back in the box</strong>."],
       heatTitle: "Heating",
       heat: {
         rdc:    ["The thermostat is behind the living room door. It controls the temperature of the whole apartment, based on that of the living room."],
@@ -120,7 +120,7 @@
       skiTitle: "Skis and boots",
       ski: {
         rdc:    ["Please leave skis and boots in the rack on the landing by the entrance door."],
-        "2eme": ["Please leave skis and boots on the way down to the cellar or in the cellar."]
+        "2eme": ["Please leave skis and boots on the way down to the cellar. <strong>Never take ski boots upstairs.</strong>"]
       },
       checkTitle: "On arrival, please check the apartment",
       checkText: ["Take a look around the apartment and report any problem to us within the first 24 hours, by phone, WhatsApp or email:"],
@@ -165,7 +165,7 @@
       doorTitle: "Porta d’ingresso sulla strada",
       doorText: ["Per chiudere bene la porta, sollevare la maniglia verso l’alto.",
                  "La sera, verso le 22:00, i residenti dei vari piani possono chiudere la porta girando il chiavistello dall’interno. Se esce la sera, porti quindi una chiave con sé.",
-                 "Se dovesse comunque trovare la porta chiusa, usi la chiave della cassetta portachiavi sulla strada e la rimetta subito nella cassetta."],
+                 "Se dovesse comunque trovare la porta chiusa, usi la chiave della cassetta portachiavi sulla strada <strong>e la rimetta subito nella cassetta</strong>."],
       heatTitle: "Riscaldamento",
       heat: {
         rdc:    ["Il termostato si trova dietro la porta del soggiorno. Regola la temperatura di tutto l’appartamento in base a quella del soggiorno."],
@@ -174,7 +174,7 @@
       skiTitle: "Sci e scarponi",
       ski: {
         rdc:    ["Lasciare sci e scarponi nella rastrelliera sul pianerottolo della porta d’ingresso."],
-        "2eme": ["Lasciare sci e scarponi nella discesa verso la cantina o in cantina."]
+        "2eme": ["Lasciare sci e scarponi nella discesa verso la cantina. <strong>Non portare mai gli scarponi da sci ai piani superiori.</strong>"]
       },
       checkTitle: "All’arrivo, controlli l’appartamento",
       checkText: ["Faccia un giro dell’appartamento e ci segnali qualsiasi problema entro le prime 24 ore, per telefono, WhatsApp o email:"],
@@ -244,14 +244,13 @@ ${body}</div>`;
 <h2 style="margin:0 0 12px;font-family:Georgia,'Times New Roman',serif;font-size:24px;font-weight:bold;color:#5C4A32;">${esc(t.title)}</h2>
 <p style="margin:0 0 8px;color:#2A1F15;">${esc(t.hello)}${d.nom ? " " + esc(d.nom) : ""},</p>
 <p style="margin:0 0 16px;color:#2A1F15;">${esc(t.intro)}</p>
-${section(t.adrTitle, `<p style="margin:0 0 8px;color:#2A1F15;"><strong>Maison Jacques &amp; Cécile<br>${esc(ADRESSE)}</strong></p>` + p(t.adrText) + `<p style="margin:0 0 8px;">${link(map, t.map)}</p>`)}
-${section(t.floorTitle, p(`<strong>${apt.name}</strong>`) + p(apt.way) +
-  photo(`porte-${d.apt}.jpg`, `${t.aptDoorAlt} – ${apt.name}`, 260) +
-  `<img src="${SITE_URL}/img/${d.apt}/principale.jpg" alt="${esc(apt.name)}" width="480" style="display:block;width:100%;max-width:480px;height:auto;margin:8px 0;border-radius:6px;">`)}
 ${section(t.arrTitle, t.arrText.map(p).join(""))}
+${section(t.adrTitle, `<p style="margin:0 0 8px;color:#2A1F15;"><strong>Maison Jacques &amp; Cécile<br>${esc(ADRESSE)}</strong></p>` + p(t.adrText) + `<p style="margin:0 0 8px;">${link(map, t.map)}</p>`)}
 ${section(t.keyTitle, p(t.keyStreet) +
   `<p style="margin:12px 0;padding:12px 16px;background:#F2EDE3;border-left:4px solid #C9A96E;color:#2A1F15;">${esc(t.codeLabel)} : <strong style="font-size:20px;letter-spacing:2px;">${esc(d.code || t.noCode)}</strong></p>` +
   p(`<strong>${t.keyBack}</strong>`) + t.keys[d.apt].map(p).join(""))}
+${section(t.floorTitle, p(`<strong>${apt.name}</strong>`) + p(apt.way) +
+  photo(`porte-${d.apt}.jpg`, `${t.aptDoorAlt} – ${apt.name}`, 260))}
 ${section(t.doorTitle, p(t.doorText[0]) + photo("porte-rue-fermeture.jpg", t.closeAlt, 480) +
   t.doorText.slice(1).map(p).join(""))}
 ${section(t.heatTitle, t.heat[d.apt].map(p).join(""))}
