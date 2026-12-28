@@ -30,13 +30,15 @@
       signoff:  "Bon voyage et à très bientôt,",
       map:      "Voir sur la carte",
       waIntro:  "Voici les informations pour votre arrivée à la Maison Jacques & Cécile.",
-      waLink:   "La fiche complète, avec photo :",
+      waLink:   "La fiche complète, avec photos :",
       codeLabel: "Code de la boîte à clefs",
       noCode:   "nous vous le communiquerons",
       arrival:  "Arrivée",
       adrTitle: "Adresse",
       adrText:  "L’entrée de la maison se trouve face à la porte de l’église.",
       floorTitle: "Votre logement",
+      aptDoorAlt: "Porte d’entrée de l’appartement",
+      closeAlt: "Relever la poignée pour fermer la porte",
       apts: {
         rdc:    { name: "Appartement du rez-de-chaussée", way: "Une fois entré dans la maison, c’est la première porte sur la gauche." },
         "2eme": { name: "Appartement du 2e étage", way: "Une fois entré dans la maison, montez l’escalier jusqu’au 2e étage." }
@@ -82,13 +84,15 @@
       signoff:  "Have a good trip and see you soon,",
       map:      "View on the map",
       waIntro:  "Here is the information for your arrival at Maison Jacques & Cécile.",
-      waLink:   "The full sheet, with photo:",
+      waLink:   "The full sheet, with photos:",
       codeLabel: "Key box code",
       noCode:   "we will send it to you",
       arrival:  "Arrival",
       adrTitle: "Address",
       adrText:  "The entrance to the house is opposite the front door of the church.",
       floorTitle: "Your apartment",
+      aptDoorAlt: "Front door of the apartment",
+      closeAlt: "Raise the handle to close the door",
       apts: {
         rdc:    { name: "Ground-floor apartment", way: "Once inside the house, it is the first door on the left." },
         "2eme": { name: "2nd-floor apartment", way: "Once inside the house, take the stairs up to the 2nd floor (two floors above street level)." }
@@ -141,6 +145,8 @@
       adrTitle: "Indirizzo",
       adrText:  "L’ingresso della casa si trova di fronte al portone della chiesa.",
       floorTitle: "Il suo alloggio",
+      aptDoorAlt: "Porta d’ingresso dell’appartamento",
+      closeAlt: "Sollevare la maniglia per chiudere la porta",
       apts: {
         rdc:    { name: "Appartamento al piano terra", way: "Una volta entrati in casa, è la prima porta a sinistra." },
         "2eme": { name: "Appartamento al 2° piano", way: "Una volta entrati in casa, salire le scale fino al 2° piano." }
@@ -224,6 +230,9 @@
                        .replaceAll("{heure}", esc(formatHeure(d.heure, d.lang)));
     const p    = s => `<p style="margin:0 0 8px;color:#2A1F15;">${fill(s)}</p>`;
     const link = (href, label) => `<a href="${esc(href)}" style="color:#2C4A6E;text-decoration:underline;">${esc(label)}</a>`;
+    // Photos dans img/maison (adresse complète : la fiche part aussi par email)
+    const photo = (file, alt, width) =>
+      `<img src="${SITE_URL}/img/maison/${file}" alt="${esc(alt)}" width="${width}" style="display:block;width:100%;max-width:${width}px;height:auto;margin:8px 0 12px;border-radius:6px;">`;
     let n = 0;
     const section = (title, body) =>
       `<div style="border-top:1px solid #E8D5B0;padding:16px 0 8px;">
@@ -237,12 +246,14 @@ ${body}</div>`;
 <p style="margin:0 0 16px;color:#2A1F15;">${esc(t.intro)}</p>
 ${section(t.adrTitle, `<p style="margin:0 0 8px;color:#2A1F15;"><strong>Maison Jacques &amp; Cécile<br>${esc(ADRESSE)}</strong></p>` + p(t.adrText) + `<p style="margin:0 0 8px;">${link(map, t.map)}</p>`)}
 ${section(t.floorTitle, p(`<strong>${apt.name}</strong>`) + p(apt.way) +
+  photo(`porte-${d.apt}.jpg`, `${t.aptDoorAlt} – ${apt.name}`, 260) +
   `<img src="${SITE_URL}/img/${d.apt}/principale.jpg" alt="${esc(apt.name)}" width="480" style="display:block;width:100%;max-width:480px;height:auto;margin:8px 0;border-radius:6px;">`)}
 ${section(t.arrTitle, t.arrText.map(p).join(""))}
 ${section(t.keyTitle, p(t.keyStreet) +
   `<p style="margin:12px 0;padding:12px 16px;background:#F2EDE3;border-left:4px solid #C9A96E;color:#2A1F15;">${esc(t.codeLabel)} : <strong style="font-size:20px;letter-spacing:2px;">${esc(d.code || t.noCode)}</strong></p>` +
   p(`<strong>${t.keyBack}</strong>`) + t.keys[d.apt].map(p).join(""))}
-${section(t.doorTitle, t.doorText.map(p).join(""))}
+${section(t.doorTitle, p(t.doorText[0]) + photo("porte-rue-fermeture.jpg", t.closeAlt, 480) +
+  t.doorText.slice(1).map(p).join(""))}
 ${section(t.heatTitle, t.heat[d.apt].map(p).join(""))}
 ${section(t.skiTitle, t.ski[d.apt].map(p).join(""))}
 ${section(t.checkTitle, t.checkText.map(p).join("") +
