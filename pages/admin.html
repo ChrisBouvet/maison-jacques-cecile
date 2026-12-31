@@ -294,7 +294,7 @@
     .dash-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr)); gap: 1.5rem; align-items: start; }
     .dash-grid .chart-wrap { margin-bottom: 0; }
     .dash-pie { position: relative; height: 230px; margin-bottom: 1rem; }
-    #dashResas { margin-top: 1.5rem; margin-bottom: 0; }
+    #dashNuitees { margin-top: 1.5rem; margin-bottom: 0; }
     .dash-bars { position: relative; height: 240px; margin-bottom: 1rem; }
     .dash-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
     .dash-table td { padding: 0.35rem 0.25rem; border-top: 1px solid var(--or-clair); color: var(--texte); }
@@ -811,8 +811,8 @@
           <div class="chart-wrap" id="dashLocations"><h4>Loyers encaissés : Abritel et autres</h4><div class="dash-pie"><canvas role="img" aria-label="Camembert des loyers encaissés par origine"></canvas></div><div class="dash-legend"></div><div id="dashInconnus"></div></div>
           <div class="chart-wrap" id="dashCharges"><h4>Charges par catégorie</h4><div class="dash-pie"><canvas role="img" aria-label="Camembert des charges par catégorie"></canvas></div><div class="dash-legend"></div></div>
         </div>
-        <div class="chart-wrap" id="dashResas"><h4>Réservations par mois d'arrivée</h4>
-          <div class="dash-bars"><canvas role="img" aria-label="Nombre de réservations par mois d'arrivée et par appartement, détaillé dans le tableau qui suit"></canvas></div>
+        <div class="chart-wrap" id="dashNuitees"><h4>Nuitées par mois</h4>
+          <div class="dash-bars"><canvas role="img" aria-label="Nombre de nuitées par mois et par étage, détaillé dans le tableau qui suit"></canvas></div>
           <div class="dash-legend"></div>
         </div>
         <p class="dash-note" id="dashNote"></p>
@@ -1832,36 +1832,48 @@ function renderInconnus(ops, resas) {
     <p class="dash-note">À relier à une location dans l'onglet Compte.</p>`;
 }
 
-// ── Répartition des réservations sur l'année ──
-// Locations confirmées (ni famille ni amis), comptées au mois de leur arrivée. Sur « Toutes les
-// années », les mêmes mois de chaque année sont additionnés. Le tableau sert aussi de légende.
+// ── Nuitées par mois ──
+// Toutes les réservations confirmées, famille et amis compris. Une nuitée = une nuit réservée dans un
+// appartement, quel que soit le nombre d'occupants, comptée au mois de la nuit elle-même (un séjour à
+// cheval se partage entre deux mois). Sur « Toutes les années », les mêmes mois sont additionnés.
+// Le tableau sert aussi de légende.
 const DASH_MOIS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
-const DASH_APTS = [{ apt: "rdc", color: "#6a4ce2" }, { apt: "2eme", color: "#0a9a7c" }];
+const DASH_APTS = [{ apt: "rdc", color: "#6a4ce2" }, { apt: "famille", color: "#c2710c" }, { apt: "2eme", color: "#0a9a7c" }];
 
-function dashResasParMois(resas) {
+function dashNuitees(resas, year) {
   const vide = () => Array(12).fill(0);
-  const nuits = vide(), par = Object.fromEntries(DASH_APTS.map(a => [a.apt, vide()]));
+  const total = vide(), origines = {}, par = Object.fromEntries(DASH_APTS.map(a => [a.apt, vide()]));
   resas.forEach(r => {
-    const m = parseInt((r.start || "").slice(5, 7), 10) - 1;
-    if (!par[r.apt] || !(m >= 0 && m < 12)) return;
-    par[r.apt][m]++;
-    nuits[m] += Math.max(0, Math.round((new Date(r.end) - new Date(r.start)) / DAY_MS)) || 0;
+    if (!par[r.apt] || !r.start || !r.end) return;
+    const o = origineKey(r), fin = Date.parse(r.end);
+    for (let t = Date.parse(r.start); t < fin; t += DAY_MS) {     // dates AAAA-MM-JJ lues en UTC : pas d'heure d'été
+      const nuit = new Date(t).toISOString();
+      if (year !== "all" && !nuit.startsWith(year)) continue;
+      const m = +nuit.slice(5, 7) - 1;
+      par[r.apt][m]++; total[m]++;
+      (origines[o] ??= vide())[m]++;
+    }
   });
-  return { par, nuits, total: nuits.map((_, m) => DASH_APTS.reduce((t, a) => t + par[a.apt][m], 0)) };
+  return { par, origines, total };
 }
 
-function drawDashResas(resas) {
-  const card = document.getElementById("dashResas");
-  const { par, nuits, total } = dashResasParMois(resas);
+function drawDashNuitees(resas, year) {
+  const card = document.getElementById("dashNuitees");
+  const { par, origines, total } = dashNuitees(resas, year);
   const sum = a => a.reduce((t, v) => t + v, 0);
   card.querySelector(".dash-bars").style.display = sum(total) ? "" : "none";
   const row = (cls, label, vals) => `<tr class="${cls}"><td style="white-space:nowrap;">${label}</td>${vals.map(v => `<td class="num">${v || "–"}</td>`).join("")}<td class="num"><strong>${sum(vals)}</strong></td></tr>`;
-  card.querySelector(".dash-legend").innerHTML = !sum(total) ? `<p class="dash-note">Aucune location confirmée sur cette période.</p>`
+  const titre = t => `<tr><td colspan="14" style="padding-top:1rem;font-weight:600;">${t}</td></tr>`;
+  card.querySelector(".dash-legend").innerHTML = !sum(total) ? `<p class="dash-note">Aucune réservation confirmée sur cette période.</p>`
     : `<div style="overflow-x:auto;"><table class="dash-table">
         <tr><td></td>${DASH_MOIS.map(m => `<td class="num">${m}</td>`).join("")}<td class="num">Total</td></tr>
+        ${titre("Par étage")}
         ${DASH_APTS.map(a => row("", `<span class="dash-dot" style="background:${a.color}"></span>${APT_LABELS[a.apt]}`, par[a.apt])).join("")}
-        ${row("dash-total", "Réservations", total)}${row("", "Nuits", nuits)}</table></div>
-      <p class="dash-note">Locations confirmées, hors famille et amis. Les nuits d'un séjour sont comptées au mois de son arrivée.</p>`;
+        ${titre("Par origine")}
+        ${Object.entries(origines).sort((a, b) => sum(b[1]) - sum(a[1]))
+          .map(([o, vals]) => row("", escHtml(o ? ORIGINE_LABELS[o] || o : "Origine non renseignée"), vals)).join("")}
+        ${row("dash-total", "Total des nuitées", total)}</table></div>
+      <p class="dash-note">Réservations confirmées, famille et amis compris. Une nuitée est une nuit réservée dans un appartement, quel que soit le nombre d'occupants.</p>`;
   if (!sum(total)) return;
 
   const data = {
@@ -1869,15 +1881,15 @@ function drawDashResas(resas) {
     datasets: DASH_APTS.map(a => ({ label: APT_LABELS[a.apt], data: par[a.apt], backgroundColor: a.color,
       borderColor: "#FDFAF5", borderWidth: { top: 2 }, borderSkipped: false, borderRadius: 4, maxBarThickness: 36 })),
   };
-  const footer = items => { const m = items[0].dataIndex; return `Total : ${total[m]} · ${nuits[m]} nuit${nuits[m] > 1 ? "s" : ""}`; };
-  const chart = _dashCharts.dashResas;
+  const footer = items => `Total : ${total[items[0].dataIndex]}`;
+  const chart = _dashCharts.dashNuitees;
   if (chart) {
     chart.data = data;
     chart.options.plugins.tooltip.callbacks.footer = footer;
     chart.update();
     return;
   }
-  _dashCharts.dashResas = new _chartLib(card.querySelector("canvas"), {
+  _dashCharts.dashNuitees = new _chartLib(card.querySelector("canvas"), {
     type: "bar", data,
     options: {
       responsive: true, maintainAspectRatio: false, interaction: { mode: "index", intersect: false },
@@ -1900,9 +1912,9 @@ async function renderDashboard() {
     catch (e) { console.error(e); note.textContent = "Impossible de charger les graphiques : vérifiez la connexion, puis rouvrez cet onglet."; return; }
   }
   const resas = window._reservationsCache;
-  const locations = resas.filter(r => r.statut === "confirmee" && isLocataire(r));
+  const confirmees = resas.filter(r => r.statut === "confirmee");
   const year = fillYearSelect(document.getElementById("dashYear"),
-    [..._operations.map(o => ({ start: o.date })), ...locations]);
+    [..._operations.map(o => ({ start: o.date })), ...confirmees]);
   const ops = _operations.filter(o => (year === "all" || opsYearOf(o) === year) && o.categorie !== "interne");
   const noOps = "Aucune opération du compte sur cette période.";
 
@@ -1914,7 +1926,7 @@ async function renderDashboard() {
     .map(o => ({ origine: loyerOrigine(o, resas), value: o.montant }))), euros, "Aucun loyer encaissé sur cette période.");
   drawDashPie("dashCharges", dashCharges(ops), euros, "Aucune charge sur cette période.");
 
-  drawDashResas(locations.filter(r => year === "all" || (r.start || "").startsWith(year)));
+  drawDashNuitees(confirmees, year);
 
   const n = ops.filter(aClasser).length;
   note.textContent = "Montants des opérations du compte, à leur date, hors mouvements internes ; les loyers remboursés sont déduits."
