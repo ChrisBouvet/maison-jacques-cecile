@@ -803,14 +803,10 @@
       <div class="fin-subpanel" id="fin-tableau">
         <div class="ops-filters">
           <select id="dashYear" aria-label="Année"></select>
-          <select id="dashLocMode" aria-label="Mesure du camembert des locations">
-            <option value="montant">Locations : loyers encaissés</option>
-            <option value="nombre">Locations : nombre de séjours</option>
-          </select>
         </div>
         <div class="dash-grid">
           <div class="chart-wrap" id="dashBilan"><h4>Produits et charges</h4><div class="dash-pie"><canvas role="img" aria-label="Camembert des produits et des charges"></canvas></div><div class="dash-legend"></div></div>
-          <div class="chart-wrap" id="dashLocations"><h4>Locations : Abritel et autres</h4><div class="dash-pie"><canvas role="img" aria-label="Camembert des locations par origine"></canvas></div><div class="dash-legend"></div><div id="dashInconnus"></div></div>
+          <div class="chart-wrap" id="dashLocations"><h4>Loyers encaissés : Abritel et autres</h4><div class="dash-pie"><canvas role="img" aria-label="Camembert des loyers encaissés par origine"></canvas></div><div class="dash-legend"></div><div id="dashInconnus"></div></div>
           <div class="chart-wrap" id="dashCharges"><h4>Charges par catégorie</h4><div class="dash-pie"><canvas role="img" aria-label="Camembert des charges par catégorie"></canvas></div><div class="dash-legend"></div></div>
         </div>
         <p class="dash-note" id="dashNote"></p>
@@ -1848,24 +1844,17 @@ async function renderDashboard() {
 
   const bilan = dashBilan(ops);
   drawDashPie("dashBilan", bilan, euros, noOps, { label: "Solde", value: round2(bilan[0].value - bilan[1].value) });
-  const parNombre = document.getElementById("dashLocMode").value === "nombre";
   const loyers = ops.filter(o => o.categorie === "loyer");
-  renderInconnus(parNombre ? [] : loyers.filter(o => !loyerOrigine(o, resas)), resas);
-  if (parNombre) {
-    drawDashPie("dashLocations", dashLocations(locations
-      .filter(r => year === "all" || (r.start || "").startsWith(year))
-      .map(r => ({ origine: r.origine || "", value: 1 }))), v => String(v), "Aucune location confirmée sur cette période.");
-  } else {
-    drawDashPie("dashLocations", dashLocations(loyers
-      .map(o => ({ origine: loyerOrigine(o, resas), value: o.montant }))), euros, "Aucun loyer encaissé sur cette période.");
-  }
+  renderInconnus(loyers.filter(o => !loyerOrigine(o, resas)), resas);
+  drawDashPie("dashLocations", dashLocations(loyers
+    .map(o => ({ origine: loyerOrigine(o, resas), value: o.montant }))), euros, "Aucun loyer encaissé sur cette période.");
   drawDashPie("dashCharges", dashCharges(ops), euros, "Aucune charge sur cette période.");
 
   const n = ops.filter(aClasser).length;
-  note.textContent = "Montants des opérations du compte, à leur date, hors mouvements internes ; les loyers remboursés sont déduits. Le nombre de séjours compte les locations confirmées, à leur date d'arrivée."
+  note.textContent = "Montants des opérations du compte, à leur date, hors mouvements internes ; les loyers remboursés sont déduits."
     + (n ? ` ${n} opération${n > 1 ? "s" : ""} à classer ou à vérifier dans l'onglet Compte.` : "");
 }
-["dashYear", "dashLocMode"].forEach(id => document.getElementById(id).addEventListener("change", renderDashboard));
+document.getElementById("dashYear").addEventListener("change", renderDashboard);
 
 // ══════════════════════════════════════════════════
 //  TABLE DES RÉSERVATIONS
