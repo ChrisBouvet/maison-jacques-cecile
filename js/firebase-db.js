@@ -164,6 +164,17 @@ export async function setCheckinConfig(data) {
                { ...data, updatedAt: new Date().toISOString() }, { merge: true });
 }
 
+// Solde de départ du compte bancaire : prive/compte { soldeDate, solde, updatedAt } (admin uniquement)
+export async function getCompteConfig() {
+  const snap = await getDoc(doc(db, "prive", "compte"));
+  return snap.exists() ? snap.data() : {};
+}
+
+export async function setCompteConfig(data) {
+  await setDoc(doc(db, "prive", "compte"),
+               { ...data, updatedAt: new Date().toISOString() }, { merge: true });
+}
+
 // ══════════════════════════════════════════════════
 //  CONTRATS DE LOCATION
 //  Document contrats/{jeton} : le jeton aléatoire est l'identifiant envoyé au locataire.

@@ -766,6 +766,14 @@
           <div id="opsPreview" class="ops-preview"></div>
         </div>
 
+        <form class="ops-filters" id="soldeForm">
+          <label for="soldeDate">Solde de la banque à la fin du</label>
+          <input class="fin-input" type="date" id="soldeDate" required style="width:auto;">
+          <input class="fin-input" type="text" inputmode="decimal" id="soldeMontant" required placeholder="0,00" aria-label="Solde en euros"> €
+          <button type="submit" class="btn-action btn-confirm" title="Enregistrer le solde de départ">✓</button>
+          <span class="op-bank">Point de départ du solde calculé pour chaque opération.</span>
+        </form>
+
         <div class="stats-grid" id="opsSummary"></div>
 
         <div class="ops-filters">
@@ -782,10 +790,10 @@
         <div class="fin-scroll">
           <table class="planning-table" id="opsTable">
             <thead>
-              <tr><th class="sortable" data-sort="date">Date</th><th>Libellé</th><th class="sortable" data-sort="categorie">Catégorie</th><th class="sortable" data-sort="location">Location</th><th>Commentaire</th><th class="num sortable" data-sort="montant">Montant</th><th></th></tr>
+              <tr><th class="sortable" data-sort="date">Date</th><th>Libellé</th><th class="sortable" data-sort="categorie">Catégorie</th><th class="sortable" data-sort="location">Location</th><th>Commentaire</th><th class="num sortable" data-sort="montant">Montant</th><th class="num" title="Solde du compte après l'opération, dans l'ordre des dates de comptabilisation">Solde</th><th></th></tr>
             </thead>
             <tbody id="opsTableBody">
-              <tr><td colspan="6" style="text-align:center;color:var(--gris);font-style:italic;padding:1.5rem;">Chargement…</td></tr>
+              <tr><td colspan="8" style="text-align:center;color:var(--gris);font-style:italic;padding:1.5rem;">Chargement…</td></tr>
             </tbody>
           </table>
         </div>
@@ -831,7 +839,7 @@ import { subscribeAll, subscribePeriodesStore, isRangeFermee, linkArrivalDepartu
 import { addReservation, updateReservation, deleteReservation,
          addPeriodeFermee, deletePeriodeFermee,
          hashPassword, setFamilleHash, getProprietaire, setProprietaire,
-         getCheckinConfig, setCheckinConfig,
+         getCheckinConfig, setCheckinConfig, getCompteConfig, setCompteConfig,
          newContratToken, createContrat, updateContrat, subscribeContrats,
          subscribeOperations, importOperations, updateOperation, deleteOperation,
          addOperationDocument, removeOperationDocument }
@@ -966,6 +974,7 @@ function startAdmin() {
     renderCompte();
     renderDashboard();
   });
+  loadCompteConfig();
   subscribeOperations(ops => {
     _operations = ops.map(migreEnergie);
     _opsLoaded = true;
@@ -1491,6 +1500,40 @@ function opsCompare(a, b) {
   return opsCollator.compare(va, vb) * _opsSort.dir || opsDefaultOrder(a, b);
 }
 
+// ── Solde calculé après chaque opération ──
+// À partir du solde de la banque à la fin d'un jour donné (prive/compte), dans l'ordre des dates
+// de comptabilisation, celles que suit la banque. Les opérations antérieures sont calculées à rebours.
+// Toutes les opérations comptent, mouvements internes compris. Calcul en centimes.
+let _compteConfig = {};
+const comptaOf = op => op.dateCompta || op.date || "";
+function computeSoldes(ops, { soldeDate, solde } = {}) {
+  const soldes = new Map();
+  if (!soldeDate || typeof solde !== "number") return { soldes, dernier: null };
+  const cents = x => Math.round((x || 0) * 100);
+  const asc = [...ops].sort((a, b) => comptaOf(a).localeCompare(comptaOf(b)) || -opsDefaultOrder(a, b) || a.id.localeCompare(b.id));
+  let s = cents(solde) - asc.filter(o => comptaOf(o) <= soldeDate).reduce((t, o) => t + cents(o.montant), 0);
+  asc.forEach(o => { s += cents(o.montant); soldes.set(o.id, s / 100); });
+  return { soldes, dernier: asc.length ? { date: comptaOf(asc[asc.length - 1]), solde: s / 100 } : null };
+}
+
+function fillSoldeForm() {
+  document.getElementById("soldeDate").value = _compteConfig.soldeDate || "";
+  document.getElementById("soldeMontant").value = typeof _compteConfig.solde === "number" ? _compteConfig.solde.toFixed(2).replace(".", ",") : "";
+}
+async function loadCompteConfig() {
+  try { _compteConfig = await getCompteConfig(); fillSoldeForm(); renderCompte(); }
+  catch (e) { console.error(e); showToast("Impossible de lire le solde de départ du compte.", "error"); }
+}
+async function saveSolde(e) {
+  e.preventDefault();
+  const soldeDate = document.getElementById("soldeDate").value;
+  const txt = document.getElementById("soldeMontant").value.replace(/[\s€]/g, "").replace(/\.(?=.*,)/g, "").replace(",", ".");
+  if (!soldeDate || !/^-?\d+(\.\d{1,2})?$/.test(txt)) { showToast("Indiquez une date et un montant, par exemple 1234,56.", "error"); return; }
+  const data = { soldeDate, solde: parseFloat(txt) };
+  try { await setCompteConfig(data); _compteConfig = data; fillSoldeForm(); renderCompte(); showToast("Solde de départ enregistré.", "success"); }
+  catch (err) { console.error(err); showToast("Erreur d'enregistrement.", "error"); }
+}
+
 function renderCompte() {
   const tbody = document.getElementById("opsTableBody");
   if (!tbody || !_opsLoaded) return;
@@ -1514,9 +1557,11 @@ function renderCompte() {
   const counted = inYear.filter(o => o.categorie !== "interne");
   const recettes = round2(counted.filter(isProduit).reduce((t, o) => t + o.montant, 0));
   const depenses = round2(counted.filter(o => !isProduit(o)).reduce((t, o) => t + o.montant, 0));
+  const { soldes, dernier } = computeSoldes(_operations, _compteConfig);
   const card = (num, label) => `<div class="stat-card"><div class="stat-card__num" style="font-size:1.5rem;">${num}</div><div class="stat-card__label">${label}</div></div>`;
   document.getElementById("opsSummary").innerHTML = _operations.length
     ? card(euros(recettes), "Recettes") + card(euros(-depenses), "Dépenses") + card(euros(round2(recettes + depenses)), "Solde des mouvements")
+      + (dernier ? card(euros(dernier.solde), `Solde calculé du compte au ${fmt(dernier.date)}`) : "")
       + card(inYear.filter(aClasser).length, "À classer / vérifier") + card(inYear.filter(aRapprocher).length, "Virements à rapprocher")
     : "";
 
@@ -1534,7 +1579,7 @@ function renderCompte() {
   });
 
   if (!list.length) {
-    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--gris);font-style:italic;padding:1.5rem;">${_operations.length ? "Aucune opération pour ces critères." : "Aucune opération importée : choisissez un relevé CSV ci-dessus."}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--gris);font-style:italic;padding:1.5rem;">${_operations.length ? "Aucune opération pour ces critères." : "Aucune opération importée : choisissez un relevé CSV ci-dessus."}</td></tr>`;
     return;
   }
   // Un commentaire en cours de saisie survit au rafraîchissement du tableau (mise à jour Firestore)
@@ -1544,7 +1589,7 @@ function renderCompte() {
     const motif = opMotif(op);
     const bank = [op.banqueCategorie, op.banqueSousCategorie].filter(Boolean).join(" › ");
     return `<tr>
-      <td style="white-space:nowrap;">${fmt(op.date)}
+      <td style="white-space:nowrap;">${fmt(op.date)}${comptaOf(op) !== op.date ? `<span class="op-bank" title="Date de comptabilisation par la banque, suivie par le solde">compta. ${fmt(op.dateCompta)}</span>` : ""}
         <button type="button" class="op-docs${nbDocs(op) ? " op-docs--some" : ""}" data-op-docs="${op.id}" title="Justificatifs (factures, tickets…)" aria-label="Justificatifs : ${nbDocs(op)}">📎 ${nbDocs(op) || "+"}</button></td>
       <td title="${escHtml(op.libelleComplet)}">${escHtml(op.libelle)}
         ${motif ? `<span class="op-motif">${escHtml(motif)}</span>` : ""}
@@ -1553,6 +1598,7 @@ function renderCompte() {
       <td>${linkCell(op)}</td>
       <td><textarea class="op-comment" data-op-comment="${op.id}" rows="1" maxlength="500" placeholder="Ajouter un commentaire…" aria-label="Commentaire">${escHtml(op.commentaire || "")}</textarea></td>
       <td class="num ${isCredit(op) ? "op-credit" : "op-debit"}">${euros(op.montant)}</td>
+      <td class="num">${soldes.has(op.id) ? euros(soldes.get(op.id)) : "—"}</td>
       <td><button class="btn-action btn-delete" data-op-del="${op.id}" title="Supprimer l'opération">🗑</button></td>
     </tr>`;
   }).join("");
@@ -1604,6 +1650,7 @@ function initCompte() {
     addDocument: addOperationDocument,
     removeDocument: removeOperationDocument,
   });
+  document.getElementById("soldeForm").addEventListener("submit", saveSolde);
   document.getElementById("opsFile").addEventListener("change", async e => {
     const file = e.target.files[0];
     _opsPending = null;
