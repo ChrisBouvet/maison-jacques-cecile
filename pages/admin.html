@@ -2427,7 +2427,8 @@ function contratFormData() {
     start: v("start"), end: v("end"),
     adults: parseInt(v("adults"), 10) || 0,
     children: parseInt(v("children"), 10) || 0,
-    total: parseFloat(v("total").replace(",", ".")) || 0
+    total: parseFloat(v("total").replace(",", ".")) || 0,
+    heureArrivee: ContratTemplate.CONFIG.arrivalHour
   };
 }
 

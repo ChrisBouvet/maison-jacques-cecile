@@ -16,7 +16,7 @@
   // Réseau invité, le même que dans l'onglet Infos de pages/famille.html (à modifier aux deux endroits,
   // avec les QR codes img/wifi/wifi-invite.svg et .png : le PNG sert ici car les messageries n'affichent pas le SVG)
   const WIFI = { nom: "Livebox-JacquesCecile_invite", cle: "6QAAkfRhvDTYJhEmZh" };
-  const HEURE_DEFAUT = "14:00";
+  const HEURE_DEFAUT = "16:00";
 
   const LOCALES = { fr: "fr-FR", en: "en-GB", it: "it-IT" };
 
@@ -45,7 +45,7 @@
       },
       arrTitle: "Date et heure d’arrivée",
       arrText:  ["Vous êtes attendus le <strong>{date}</strong>, à partir de <strong>{heure}</strong>.",
-                 "Vous arrivez plus tôt ? Prévenez-nous : vous pourrez déposer vos bagages au sous-sol de la maison en attendant {heure}. Si les locataires précédents sont déjà partis et qu’aucun ménage n’est prévu, il est parfois possible d’entrer plus tôt dans l’appartement."],
+                 "Vous arrivez plus tôt ? Contactez-nous : si cela est possible, vous pourrez entrer dans l’appartement avant {heure}. Sinon, vous pourrez déposer vos bagages au sous-sol de la maison en attendant."],
       keyTitle: "Clés",
       keyStreet: "Une boîte à clefs se trouve dans l’ouverture de la porte sur la rue. Elle contient la clé de cette porte.",
       keyBack:  "Remettez toujours cette clé dans la boîte immédiatement après utilisation : elle sert à toute la maison.",
@@ -99,7 +99,7 @@
       },
       arrTitle: "Arrival date and time",
       arrText:  ["We are expecting you on <strong>{date}</strong>, from <strong>{heure}</strong>.",
-                 "Arriving earlier? Let us know: you can leave your luggage in the basement of the house until {heure}. If the previous guests have already left and no cleaning is planned, it is sometimes possible to enter the apartment earlier."],
+                 "Arriving earlier? Contact us: if possible, you will be able to enter the apartment before {heure}. Otherwise, you can leave your luggage in the basement of the house in the meantime."],
       keyTitle: "Keys",
       keyStreet: "There is a key box in the opening of the street door. It contains the key to that door.",
       keyBack:  "Always put this key back in the box immediately after use: it serves the whole house.",
@@ -153,7 +153,7 @@
       },
       arrTitle: "Data e ora di arrivo",
       arrText:  ["La aspettiamo <strong>{date}</strong>, a partire dalle <strong>{heure}</strong>.",
-                 "Arriva prima? Ci avvisi: potrà lasciare i bagagli nel seminterrato della casa in attesa delle {heure}. Se gli ospiti precedenti sono già partiti e non sono previste pulizie, a volte è possibile entrare prima nell’appartamento."],
+                 "Arriva prima? Ci contatti: se possibile, potrà entrare nell’appartamento prima delle {heure}. Altrimenti, potrà lasciare i bagagli nel seminterrato della casa nell’attesa."],
       keyTitle: "Chiavi",
       keyStreet: "Una cassetta portachiavi si trova nell’apertura della porta sulla strada. Contiene la chiave di questa porta.",
       keyBack:  "Rimetta sempre questa chiave nella cassetta subito dopo l’uso: serve a tutta la casa.",

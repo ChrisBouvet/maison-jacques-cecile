@@ -8,6 +8,7 @@
        nom, adresse1, adresse2, phone, email,
        start: '2027-01-02', end: '2027-01-09',
        adults: 2, children: 1,
+       heureArrivee: 16,                   // absente des contrats créés avant le passage à 16 h : 14 h, pour garder leur texte et leur empreinte
        total: 600,                         // montant total à payer (taxe incluse), saisi par le propriétaire
        iban, bic,                          // lus depuis Firestore (config), jamais en dur dans le dépôt
        ownerSignedAt, ownerSignatureImg,   // date ISO + image (dataURL)
@@ -29,6 +30,7 @@
     ownerSignPlace: 'Fontenay-aux-Roses',
     propertyAddress: 'Indivision Bouvet – 336 rue de l’Église – 05100 MONTGENÈVRE',
     taxPerAdultNight: 0.80,   // taxe de séjour, par adulte et par nuit
+    arrivalHour: 16,          // heure d'arrivée (après-midi) des nouveaux contrats, figée dans chaque contrat (heureArrivee)
     depositRate: 0.30,        // acompte : 30 % du montant total à payer
     securityDeposit: 150,     // caution
     cleaning: { name: 'Francesca Favero Camp', tel: '06 40 49 53 85' },
@@ -95,7 +97,7 @@
       toFill: '(à compléter par le locataire)',
       period: (s, e, n) => `Période : du ${s} au ${e} (${n} nuit${n > 1 ? 's' : ''}).`,
       occupants: (ad, ch) => `Occupants : ${ad} adulte${ad > 1 ? 's' : ''}` + (ch > 0 ? `, ${ch} enfant${ch > 1 ? 's' : ''}` : '') + '.',
-      weekly: 'Les locations à la semaine se font normalement du samedi 14 h au samedi 10 h, sauf accord contraire.',
+      weekly: (h) => `Les locations à la semaine se font normalement du samedi ${h} h au samedi 10 h, sauf accord contraire.`,
       cleaning: (c) => `L’appartement doit être nettoyé avant le départ. Un service de ménage peut être demandé à Mme ${c.name} / ${c.tel}.`,
       tax: (n, ad, rate, tax) => `Taxe de séjour : ${n} nuits × ${ad} adulte${ad > 1 ? 's' : ''} × ${rate} = ${tax}`,
       price: (rent, tax, total) => `Prix : ${rent} + ${tax} (taxe de séjour) = ${total}`,
@@ -125,7 +127,7 @@
       toFill: '(to be completed by the tenant)',
       period: (s, e, n) => `Period: ${s} to ${e} (${n} night${n > 1 ? 's' : ''}).`,
       occupants: (ad, ch) => `Occupants: ${ad} adult${ad > 1 ? 's' : ''}` + (ch > 0 ? `, ${ch} child${ch > 1 ? 'ren' : ''}` : '') + '.',
-      weekly: 'Weekly rentals normally run from Saturday 2 pm to Saturday 10 am, unless otherwise agreed.',
+      weekly: (h) => `Weekly rentals normally run from Saturday ${h - 12} pm to Saturday 10 am, unless otherwise agreed.`,
       cleaning: (c) => `The apartment must be cleaned before departure. A cleaning service may be requested from Mrs ${c.name} / ${c.tel}.`,
       tax: (n, ad, rate, tax) => `Tourist tax: ${n} nights × ${ad} adult${ad > 1 ? 's' : ''} × ${rate} = ${tax}`,
       price: (rent, tax, total) => `Price: ${rent} + ${tax} (tourist tax) = ${total}`,
@@ -155,7 +157,7 @@
       toFill: '(da compilare a cura del locatario)',
       period: (s, e, n) => `Periodo: dal ${s} al ${e} (${n} nott${n > 1 ? 'i' : 'e'}).`,
       occupants: (ad, ch) => `Occupanti: ${ad} adult${ad > 1 ? 'i' : 'o'}` + (ch > 0 ? `, ${ch} bambin${ch > 1 ? 'i' : 'o'}` : '') + '.',
-      weekly: 'Le locazioni settimanali si svolgono normalmente dal sabato ore 14 al sabato ore 10, salvo diverso accordo.',
+      weekly: (h) => `Le locazioni settimanali si svolgono normalmente dal sabato ore ${h} al sabato ore 10, salvo diverso accordo.`,
       cleaning: (c) => `L’appartamento deve essere pulito prima della partenza. È possibile richiedere un servizio di pulizia alla Sig.ra ${c.name} / ${c.tel}.`,
       tax: (n, ad, rate, tax) => `Tassa di soggiorno: ${n} notti × ${ad} adult${ad > 1 ? 'i' : 'o'} × ${rate} = ${tax}`,
       price: (rent, tax, total) => `Prezzo: ${rent} + ${tax} (tassa di soggiorno) = ${total}`,
@@ -262,7 +264,7 @@
   <p>${esc(d.nom)}<br>${addr(d.adresse1)}<br>${d.adresse2 ? esc(d.adresse2) + '<br>' : ''}${t.tel} ${esc(d.phone)} / ${t.email} ${esc(d.email)}</p>
 
   <p class="ct-strong">${t.period(startTxt, endTxt, c.nights)}<br>${t.occupants(c.adults, c.children)}</p>
-  <p>${t.weekly}<br>${t.cleaning(CONFIG.cleaning)}</p>
+  <p>${t.weekly(Number(d.heureArrivee) || 14)}<br>${t.cleaning(CONFIG.cleaning)}</p>
 
   <h2>${t.hRates}</h2>
   <p class="ct-strong">${t.tax(c.nights, c.adults, m(CONFIG.taxPerAdultNight), m(c.tax))}<br>${t.price(m(c.rent), m(c.tax), m(c.total))}</p>
