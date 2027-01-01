@@ -829,10 +829,11 @@ body.page-rdc .calendar-day.reserved-family.variant-4 span.day-dot, body.page-2e
   font-size: 0.9rem;
   z-index: 999;
   transform: translateY(120%);
-  transition: transform 0.3s;
+  visibility: hidden; /* sinon la bulle vide dépasse en bas de l'écran */
+  transition: transform 0.3s, visibility 0.3s;
   max-width: 320px;
 }
-.toast.show { transform: translateY(0); }
+.toast.show { transform: translateY(0); visibility: visible; }
 .toast.success { background: #2C6E3A; }
 .toast.error { background: #8B2E2E; }
 
