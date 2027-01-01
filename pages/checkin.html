@@ -27,7 +27,7 @@
     window.dataLayer = window.dataLayer || [];
     function gtag(){dataLayer.push(arguments);}
     gtag('js', new Date());
-    // Adresse sans paramètres ni fragment : le code de la boîte à clefs (#c=…) ne part pas dans les statistiques
+    // Adresse sans paramètres ni fragment : le code de la boîte à clefs (#c=…) et l'IBAN ne partent pas dans les statistiques
     gtag('config', 'G-2272FHHMMW', { page_location: location.origin + location.pathname });
   </script>
   <script src="../js/checkin-template.js"></script>
@@ -56,13 +56,14 @@
 </main>
 
 <script>
-  // Lien créé par CheckinTemplate.url() : ?apt=rdc|2eme&d=YYYY-MM-DD&h=HH:MM&lang=fr|en|it#c=code
+  // Lien créé par CheckinTemplate.url() : ?apt=rdc|2eme&d=YYYY-MM-DD&h=HH:MM&lang=fr|en|it#c=code&i=IBAN
   (function () {
     const show = () => {
       const q = new URLSearchParams(location.search);
+      const h = new URLSearchParams(location.hash.slice(1));
       const d = {
         apt: q.get("apt"), start: q.get("d"), heure: q.get("h"), lang: q.get("lang"),
-        code: (new URLSearchParams(location.hash.slice(1)).get("c") || "").slice(0, 20)
+        code: (h.get("c") || "").slice(0, 20), iban: h.get("i")
       };
       const doc = document.getElementById("ckDoc");
       if (!CheckinTemplate.isValid(d)) {

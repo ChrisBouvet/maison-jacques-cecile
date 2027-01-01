@@ -3,9 +3,10 @@
    Script classique (non module) : expose window.CheckinTemplate.
    Utilisé par pages/admin.html (aperçu, email, WhatsApp) et pages/checkin.html.
 
-   Données : { apt, lang, start (YYYY-MM-DD), heure (HH:MM), code, nom }
+   Données : { apt, lang, start (YYYY-MM-DD), heure (HH:MM), code, iban, nom }
    Le code de la boîte à clefs n'est JAMAIS écrit ici (dépôt public) : il vient de
    Firestore (prive/checkin, admin seulement) et voyage dans le fragment (#c=…) du lien.
+   De même pour l'IBAN : lu dans prive/proprietaire, transmis dans le fragment (&i=…).
    ============================================================ */
 (function () {
   const SITE_URL = "https://maison-jacques-cecile.fr";
@@ -64,6 +65,8 @@
         rdc:    ["Le thermostat se trouve derrière la porte du salon. Il règle la température de tout l’appartement à partir de celle du salon."],
         "2eme": ["La température se règle directement sur chacun des radiateurs, dans chaque pièce."]
       },
+      payTitle: "Règlement du solde de la location",
+      payText:  "Si vous avez un solde du montant de la location, merci de le régler{iban}.",
       skiTitle: "Skis et chaussures",
       ski: {
         rdc:    ["Déposez les skis et les chaussures dans le râtelier, sur le palier de la porte d’entrée."],
@@ -119,6 +122,8 @@
         rdc:    ["The thermostat is behind the living room door. It controls the temperature of the whole apartment, based on that of the living room."],
         "2eme": ["The temperature is set directly on each radiator, in each room."]
       },
+      payTitle: "Payment of the rental balance",
+      payText:  "If you have an outstanding balance on the rental amount, please pay it{iban}.",
       skiTitle: "Skis and boots",
       ski: {
         rdc:    ["Please leave skis and boots in the rack on the landing by the entrance door."],
@@ -174,6 +179,8 @@
         rdc:    ["Il termostato si trova dietro la porta del soggiorno. Regola la temperatura di tutto l’appartamento in base a quella del soggiorno."],
         "2eme": ["La temperatura si regola direttamente su ciascun radiatore, in ogni stanza."]
       },
+      payTitle: "Pagamento del saldo dell’affitto",
+      payText:  "Se ha un saldo da versare sull’importo dell’affitto, la preghiamo di pagarlo{iban}.",
       skiTitle: "Sci e scarponi",
       ski: {
         rdc:    ["Lasciare sci e scarponi nella rastrelliera sul pianerottolo della porta d’ingresso."],
@@ -191,12 +198,19 @@
 
   const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
 
+  // IBAN sans espaces, ou "" s'il n'en a pas la forme (il peut venir du lien)
+  function normalizeIban(v) {
+    const s = String(v ?? "").replace(/\s+/g, "").toUpperCase();
+    return /^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(s) ? s : "";
+  }
+
   function normalize(d) {
     return {
       ...d,
       lang:  TEXTS[d.lang] ? d.lang : "fr",
       heure: /^([01]\d|2[0-3]):[0-5]\d$/.test(d.heure || "") ? d.heure : HEURE_DEFAUT,
       code:  String(d.code ?? "").trim(),
+      iban:  normalizeIban(d.iban),
       nom:   String(d.nom ?? "").trim()
     };
   }
@@ -218,12 +232,15 @@
     return hhmm;
   }
 
-  // Lien de la fiche : aucune donnée personnelle ; le code est dans le fragment, que le
-  // navigateur n'envoie pas au serveur (et que la page retire de la mesure d'audience).
+  // Lien de la fiche : aucune donnée personnelle du locataire ; le code et l'IBAN sont dans le fragment,
+  // que le navigateur n'envoie pas au serveur (et que la page retire de la mesure d'audience).
   function url(data) {
     const d = normalize(data);
     const q = new URLSearchParams({ apt: d.apt, d: d.start, h: d.heure, lang: d.lang });
-    return `${SITE_URL}/pages/checkin.html?${q}${d.code ? "#c=" + encodeURIComponent(d.code) : ""}`;
+    const h = new URLSearchParams();
+    if (d.code) h.set("c", d.code);
+    if (d.iban) h.set("i", d.iban);
+    return `${SITE_URL}/pages/checkin.html?${q}${h.toString() ? "#" + h : ""}`;
   }
 
   // Fiche en HTML, styles en ligne pour convenir aussi aux messageries
@@ -238,6 +255,7 @@
       `<img src="${SITE_URL}/img/maison/${file}" alt="${esc(alt)}" width="${width}" style="display:block;width:100%;max-width:${width}px;height:auto;margin:8px 0 12px;border-radius:6px;">`;
     // Clés de l'appartement : au 2e, sous la photo de la porte (rubrique logement) ; au rdc, dans la rubrique Clés
     const aptKeys = t.keys[d.apt].map(p).join("");
+    const iban = d.iban ? ` (IBAN <strong>${esc(d.iban.replace(/(.{4})(?=.)/g, "$1 "))}</strong>)` : "";
     let n = 0;
     const section = (title, body) =>
       `<div style="border-top:1px solid #E8D5B0;padding:16px 0 8px;">
@@ -260,6 +278,7 @@ ${section(t.floorTitle, p(`<strong>${apt.name}</strong>`) + p(apt.way) +
 ${section(t.doorTitle, p(t.doorText[0]) + photo("porte-rue-fermeture.jpg", t.closeAlt, 480) +
   t.doorText.slice(1).map(p).join(""))}
 ${section(t.heatTitle, t.heat[d.apt].map(p).join(""))}
+${section(t.payTitle, p(t.payText.replace("{iban}", () => iban)))}
 ${section(t.skiTitle, t.ski[d.apt].map(p).join(""))}
 ${section(t.checkTitle, t.checkText.map(p).join("") +
   `<p style="margin:0 0 8px;">${link("tel:" + TEL.replace(/\s/g, ""), TEL)} · ${link(WHATSAPP, "WhatsApp")} · ${link("mailto:" + EMAIL, EMAIL)}</p>`)}

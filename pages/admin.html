@@ -2832,12 +2832,14 @@ function initContratForm() {
 const checkinPossible = r => r.statut === "confirmee"   // locataires, famille et amis
                           && (r.apt === "rdc" || r.apt === "2eme") && !(r.end && r.end < todayStr());
 let _checkinResa = null;
+let _checkinIban = "";     // prive/proprietaire, relu à chaque ouverture de la fiche
 let _checkinCode = null;   // dernier code lu ou enregistré ; null tant qu'il n'a pas pu être lu
 
 function checkinData() {
   const f = document.getElementById("checkinForm"), r = _checkinResa;
   return { apt: r.apt, start: r.start, nom: (r.nom||r.tenant||"").trim(),
-           lang: f.elements.lang.value, heure: f.elements.heure.value, code: f.elements.code.value.trim() };
+           lang: f.elements.lang.value, heure: f.elements.heure.value, code: f.elements.code.value.trim(),
+           iban: _checkinIban };
 }
 
 function updateCheckinPreview() {
@@ -2863,6 +2865,9 @@ window.prepareCheckin = async id => {
   const wrap = document.getElementById("checkinWrap");
   wrap.style.display = "block";
   wrap.scrollIntoView({ behavior: "smooth", block: "start" });
+  getProprietaire()
+    .then(o => { _checkinIban = o?.iban || ""; updateCheckinPreview(); })
+    .catch(e => { console.error(e); showToast("Impossible de lire l'IBAN.","error"); });
   if (_checkinCode !== null) return;
   try {
     _checkinCode = (await getCheckinConfig()).codeBoite || "";
@@ -2878,6 +2883,7 @@ function checkinReady() {
   if (!CheckinTemplate.isValid(d)) { showToast("Date d'arrivée manquante dans la réservation.","error"); return null; }
   if (!d.heure) { showToast("Indiquez l'heure d'arrivée.","error"); return null; }
   if (!d.code)  { showToast("Indiquez le code de la boîte à clefs.","error"); return null; }
+  if (!d.iban)  { showToast("IBAN absent : vérifiez le réglage en bas de la page, puis rouvrez la fiche.","error"); return null; }
   return d;
 }
 
