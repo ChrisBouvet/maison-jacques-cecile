@@ -9,6 +9,7 @@
        start: '2027-01-02', end: '2027-01-09',
        adults: 2, children: 1,
        heureArrivee: 16,                   // absente des contrats créés avant le passage à 16 h : 14 h, pour garder leur texte et leur empreinte
+       menage: 'ovg',                      // absent des contrats créés avant OVG Services : ancien nom (cleaningAvant), pour la même raison
        total: 600,                         // montant total à payer (taxe incluse), saisi par le propriétaire
        iban, bic,                          // lus depuis Firestore (config), jamais en dur dans le dépôt
        ownerSignedAt, ownerSignatureImg,   // date ISO + image (dataURL)
@@ -33,7 +34,10 @@
     arrivalHour: 16,          // heure d'arrivée (après-midi) des nouveaux contrats, figée dans chaque contrat (heureArrivee)
     depositRate: 0.30,        // acompte : 30 % du montant total à payer
     securityDeposit: 150,     // caution
-    cleaning: { name: 'Francesca Favero Camp', tel: '06 40 49 53 85' },
+    cleaningId: 'ovg',        // service de ménage des nouveaux contrats, figé dans chaque contrat (menage)
+    cleaning: { fr: 'OVG Services', en: 'OVG Services', it: 'OVG Services', tel: '06 40 49 53 85' },
+    // Ne pas modifier : texte des contrats sans champ `menage`, dont certains sont déjà signés
+    cleaningAvant: { fr: 'Mme Francesca Favero Camp', en: 'Mrs Francesca Favero Camp', it: 'Sig.ra Francesca Favero Camp', avant: true, tel: '06 40 49 53 85' },
     laundry: { name: 'Hola laverie', tel: '06 48 42 11 10' },
     website: 'www.maison-jacques-cecile.fr',
   };
@@ -98,14 +102,14 @@
       period: (s, e, n) => `Période : du ${s} au ${e} (${n} nuit${n > 1 ? 's' : ''}).`,
       occupants: (ad, ch) => `Occupants : ${ad} adulte${ad > 1 ? 's' : ''}` + (ch > 0 ? `, ${ch} enfant${ch > 1 ? 's' : ''}` : '') + '.',
       weekly: (h) => `Les locations à la semaine se font normalement du samedi ${h} h au samedi 10 h, sauf accord contraire.`,
-      cleaning: (c) => `L’appartement doit être nettoyé avant le départ. Un service de ménage peut être demandé à Mme ${c.name} / ${c.tel}.`,
+      cleaning: (c) => `L’appartement doit être nettoyé avant le départ. Un service de ménage peut être demandé à ${c.fr} / ${c.tel}.`,
       tax: (n, ad, rate, tax) => `Taxe de séjour : ${n} nuits × ${ad} adulte${ad > 1 ? 's' : ''} × ${rate} = ${tax}`,
       price: (rent, tax, total) => `Prix : ${rent} + ${tax} (taxe de séjour) = ${total}`,
       payment: (dep, total, bal, iban, bic) => `Les prix s’entendent charges comprises : électricité, eau chaude et chauffage inclus. La réservation ne sera confirmée qu’à réception d’un acompte de 30 % du montant total à payer (${dep}), le solde étant réglé à la remise des clés (${total} − ${dep} = ${bal}). Le paiement peut se faire par chèque à l’ordre de « Indivision Bouvet » ou par virement bancaire (IBAN : ${iban}, BIC : ${bic}).`,
       furnished: (l) => `Les locaux sont loués meublés, avec literie et équipement de cuisine, conformément à l’inventaire établi à l’arrivée. Les draps et le linge ne sont pas fournis, mais peuvent être loués dans la station (${l.name} / ${l.tel}) ou auprès de nous.`,
       security: (d) => `Une caution (${d}) sera demandée à l’arrivée et restituée au départ, déduction faite, le cas échéant, du coût des objets manquants ou des dégâts constatés.`,
       cancel: 'En cas d’annulation moins de 2 semaines avant le début de la location, l’acompte restera acquis au propriétaire, sauf cas de force majeure.',
-      keys: (c) => `Les clés seront remises par Mme ${c.name} (tél. ${c.tel}) ou par les propriétaires au 1er étage de la même maison.`,
+      keys: (c) => `Les clés seront remises par ${c.fr} (tél. ${c.tel}) ou par les propriétaires au 1er étage de la même maison.`,
       accept: (cap) => `J’accepte sans réserve les présentes conditions pour la location décrite ci-dessus, notamment le nombre maximum de personnes prévu pour l’appartement (${cap} personnes).`,
       esign: 'Le présent contrat est signé électroniquement.',
       ownerSigned: (place, d) => `Signé électroniquement par le propriétaire, à ${place}, le ${d}.`,
@@ -128,14 +132,14 @@
       period: (s, e, n) => `Period: ${s} to ${e} (${n} night${n > 1 ? 's' : ''}).`,
       occupants: (ad, ch) => `Occupants: ${ad} adult${ad > 1 ? 's' : ''}` + (ch > 0 ? `, ${ch} child${ch > 1 ? 'ren' : ''}` : '') + '.',
       weekly: (h) => `Weekly rentals normally run from Saturday ${h - 12} pm to Saturday 10 am, unless otherwise agreed.`,
-      cleaning: (c) => `The apartment must be cleaned before departure. A cleaning service may be requested from Mrs ${c.name} / ${c.tel}.`,
+      cleaning: (c) => `The apartment must be cleaned before departure. A cleaning service may be requested from ${c.en} / ${c.tel}.`,
       tax: (n, ad, rate, tax) => `Tourist tax: ${n} nights × ${ad} adult${ad > 1 ? 's' : ''} × ${rate} = ${tax}`,
       price: (rent, tax, total) => `Price: ${rent} + ${tax} (tourist tax) = ${total}`,
       payment: (dep, total, bal, iban, bic) => `Prices are net: electricity, hot water and heating included. The booking will only be confirmed upon payment of a down payment representing 30% of the total amount payable (${dep}), the balance being paid when the keys are handed over (${total} − ${dep} = ${bal}). Payment may be made by cheque payable to “Indivision Bouvet” or by bank transfer (IBAN: ${iban}, BIC: ${bic}).`,
       furnished: (l) => `The premises are rented with furniture, bedding and kitchen equipment, all in accordance with an inventory drawn up upon arrival. Sheets and linen are not included, but can be rented in the resort (${l.name} / ${l.tel}) or from us.`,
       security: (d) => `A security deposit (${d}) will be requested upon arrival and returned upon departure, less, where applicable, the cost of any missing items or damage found.`,
       cancel: 'In the event of cancellation less than 2 weeks before the start of the rental, the down payment will be retained by the owner, except in cases of force majeure.',
-      keys: (c) => `The keys will be handed over by Mrs ${c.name} (tel. ${c.tel}) or by the owners on the 1st floor of the same house.`,
+      keys: (c) => `The keys will be handed over by ${c.en} (tel. ${c.tel}) or by the owners on the 1st floor of the same house.`,
       accept: (cap) => `I unreservedly accept these terms and conditions for the rental described above, in particular the maximum number of people specified for the apartment (${cap} people).`,
       esign: 'This contract is signed electronically.',
       ownerSigned: (place, d) => `Electronically signed by the owner in ${place} on ${d}.`,
@@ -158,14 +162,14 @@
       period: (s, e, n) => `Periodo: dal ${s} al ${e} (${n} nott${n > 1 ? 'i' : 'e'}).`,
       occupants: (ad, ch) => `Occupanti: ${ad} adult${ad > 1 ? 'i' : 'o'}` + (ch > 0 ? `, ${ch} bambin${ch > 1 ? 'i' : 'o'}` : '') + '.',
       weekly: (h) => `Le locazioni settimanali si svolgono normalmente dal sabato ore ${h} al sabato ore 10, salvo diverso accordo.`,
-      cleaning: (c) => `L’appartamento deve essere pulito prima della partenza. È possibile richiedere un servizio di pulizia alla Sig.ra ${c.name} / ${c.tel}.`,
+      cleaning: (c) => `L’appartamento deve essere pulito prima della partenza. È possibile richiedere un servizio di pulizia ${c.avant ? 'alla' : 'a'} ${c.it} / ${c.tel}.`,
       tax: (n, ad, rate, tax) => `Tassa di soggiorno: ${n} notti × ${ad} adult${ad > 1 ? 'i' : 'o'} × ${rate} = ${tax}`,
       price: (rent, tax, total) => `Prezzo: ${rent} + ${tax} (tassa di soggiorno) = ${total}`,
       payment: (dep, total, bal, iban, bic) => `I prezzi sono netti: elettricità, acqua calda e riscaldamento inclusi. La prenotazione sarà confermata solo dopo il versamento di un acconto pari al 30% dell’importo totale da pagare (${dep}); il saldo sarà versato alla consegna delle chiavi (${total} − ${dep} = ${bal}). Il pagamento può essere effettuato tramite assegno intestato a «Indivision Bouvet» o bonifico bancario (IBAN: ${iban}, BIC: ${bic}).`,
       furnished: (l) => `I locali sono affittati arredati, con letti e attrezzatura da cucina, conformemente all’inventario redatto all’arrivo. Lenzuola e biancheria non sono incluse, ma possono essere noleggiate nella stazione (${l.name} / ${l.tel}) o presso di noi.`,
       security: (d) => `Un deposito cauzionale (${d}) sarà richiesto all’arrivo e restituito alla partenza, dedotto, se del caso, il costo degli oggetti mancanti o dei danni constatati.`,
       cancel: 'In caso di annullamento meno di 2 settimane prima dell’inizio della locazione, l’acconto resterà acquisito al proprietario, salvo cause di forza maggiore.',
-      keys: (c) => `Le chiavi saranno consegnate dalla Sig.ra ${c.name} (tel. ${c.tel}) o dai proprietari al 1° piano della stessa casa.`,
+      keys: (c) => `Le chiavi saranno consegnate ${c.avant ? 'dalla' : 'da'} ${c.it} (tel. ${c.tel}) o dai proprietari al 1° piano della stessa casa.`,
       accept: (cap) => `Accetto senza riserve le presenti condizioni per la locazione sopra descritta, in particolare il numero massimo di persone previsto per l’appartamento (${cap} persone).`,
       esign: 'Il presente contratto è firmato elettronicamente.',
       ownerSigned: (place, d) => `Firmato elettronicamente dal proprietario a ${place}, il ${d}.`,
@@ -237,6 +241,7 @@
 
     const addr = (v) => v ? esc(v) : `<span class="ct-tofill">${t.toFill}</span>`;
 
+    const menage = d.menage ? CONFIG.cleaning : CONFIG.cleaningAvant;
     const ownerSig = d.ownerSignedAt
       ? `<p class="ct-sigmention">${t.ownerSigned(CONFIG.ownerSignPlace, fmtDate(d.ownerSignedAt, lang))}</p>` +
         (d.ownerSignatureImg ? `<img class="ct-sigimg" src="${esc(d.ownerSignatureImg)}" alt="">` : '')
@@ -264,12 +269,12 @@
   <p>${esc(d.nom)}<br>${addr(d.adresse1)}<br>${d.adresse2 ? esc(d.adresse2) + '<br>' : ''}${t.tel} ${esc(d.phone)} / ${t.email} ${esc(d.email)}</p>
 
   <p class="ct-strong">${t.period(startTxt, endTxt, c.nights)}<br>${t.occupants(c.adults, c.children)}</p>
-  <p>${t.weekly(Number(d.heureArrivee) || 14)}<br>${t.cleaning(CONFIG.cleaning)}</p>
+  <p>${t.weekly(Number(d.heureArrivee) || 14)}<br>${t.cleaning(menage)}</p>
 
   <h2>${t.hRates}</h2>
   <p class="ct-strong">${t.tax(c.nights, c.adults, m(CONFIG.taxPerAdultNight), m(c.tax))}<br>${t.price(m(c.rent), m(c.tax), m(c.total))}</p>
   <p>${t.payment(m(c.deposit), m(c.total), m(c.balance), esc(d.iban || '…'), esc(d.bic || '…'))}</p>
-  <p>${t.furnished(CONFIG.laundry)}<br>${t.security(m(CONFIG.securityDeposit))}<br>${t.cancel}<br>${t.keys(CONFIG.cleaning)}</p>
+  <p>${t.furnished(CONFIG.laundry)}<br>${t.security(m(CONFIG.securityDeposit))}<br>${t.cancel}<br>${t.keys(menage)}</p>
 
   <p class="ct-accept">${t.accept(cap)}</p>
   <p class="ct-esign">${t.esign}</p>

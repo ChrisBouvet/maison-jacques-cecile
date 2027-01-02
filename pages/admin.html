@@ -24,6 +24,7 @@
   <link rel="stylesheet" href="../css/contrat.css">
   <script src="../js/contrat-template.js"></script>
   <script src="../js/checkin-template.js"></script>
+  <script src="../js/checkout-template.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
   <!-- Google tag (gtag.js) -->
@@ -517,6 +518,39 @@
         <div class="ct-preview" id="checkinPreview" style="padding:1.5rem;"></div>
       </div>
 
+      <!-- Fiche de sortie (bouton 🧹, mêmes réservations que la fiche de check-in) -->
+      <div class="admin-form-wrap mt-3" id="checkoutWrap" style="display:none;">
+        <h4 id="checkoutTitle">Fiche de sortie</h4>
+        <p style="font-size:0.88rem;color:var(--gris);margin-bottom:1rem;">Données reprises de la réservation, modifiables ici sans la changer. L'email contient la fiche complète ; le message WhatsApp contient la date de départ et un lien vers la fiche.</p>
+        <form id="checkoutForm" autocomplete="off">
+          <div class="form-row">
+            <div class="form-group">
+              <label>Langue</label>
+              <select name="lang">
+                <option value="fr">Français</option>
+                <option value="en">English</option>
+                <option value="it">Italiano</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Email</label>
+              <input type="email" name="email">
+            </div>
+            <div class="form-group">
+              <label>Téléphone</label>
+              <input type="tel" name="phone">
+            </div>
+          </div>
+        </form>
+        <div style="display:flex;gap:0.75rem;flex-wrap:wrap;">
+          <button type="button" id="checkoutEmail" class="btn btn--or">✉ Envoyer par email</button>
+          <button type="button" id="checkoutWhatsapp" class="btn btn--or">💬 Ouvrir WhatsApp</button>
+          <button type="button" id="checkoutClose" class="btn btn--outline">Fermer</button>
+        </div>
+        <h4 style="margin:1.5rem 0 0;">Aperçu de la fiche</h4>
+        <div class="ct-preview" id="checkoutPreview" style="padding:1.5rem;"></div>
+      </div>
+
       <!-- Le formulaire ci-dessous vient ici pendant la modification d'une réservation -->
       <div id="editFormSlot"></div>
       </div><!-- /sub-liste -->
@@ -998,6 +1032,7 @@ function startAdmin() {
   initOwnerSettings();
   initContratForm();
   initCheckinForm();
+  initCheckoutForm();
   subscribeContrats(list => {
     _contrats = list;
     renderTable(window._reservationsCache || []);
@@ -2113,7 +2148,8 @@ function renderTable(resas) {
             <button onclick="validateResa('${r.id}')" class="btn-action btn-confirm" title="Valider">✓</button>
             <button onclick="refuseResa('${r.id}')" class="btn-action btn-refuse" title="Refuser">✗</button>`:""}
           ${contratAGerer(r)&&!r.contratHorsSite&&!(r.end&&r.end<today)?`<button onclick="prepareContrat('${r.id}')" class="btn-action btn-edit" title="Préparer le contrat">📝</button>`:""}
-          ${checkinPossible(r)?`<button onclick="prepareCheckin('${r.id}')" class="btn-action btn-edit" title="Fiche de check-in">🧳</button>`:""}
+          ${checkinPossible(r)?`<button onclick="prepareCheckin('${r.id}')" class="btn-action btn-edit" title="Fiche de check-in">🧳</button>
+          <button onclick="prepareCheckout('${r.id}')" class="btn-action btn-edit" title="Fiche de sortie">🧹</button>`:""}
           ${r.phone?`<button onclick="whatsappResa('${r.id}')" class="btn-action btn-whatsapp" title="Écrire sur WhatsApp">💬</button>`:""}
           <button onclick="editResa('${r.id}')" class="btn-action btn-edit" title="Modifier">✎</button>
           <button onclick="deleteResa('${r.id}')" class="btn-action btn-delete" title="Supprimer">🗑</button>
@@ -2547,7 +2583,8 @@ function contratFormData() {
     adults: parseInt(v("adults"), 10) || 0,
     children: parseInt(v("children"), 10) || 0,
     total: parseFloat(v("total").replace(",", ".")) || 0,
-    heureArrivee: ContratTemplate.CONFIG.arrivalHour
+    heureArrivee: ContratTemplate.CONFIG.arrivalHour,
+    menage: ContratTemplate.CONFIG.cleaningId
   };
 }
 
@@ -2880,6 +2917,7 @@ function updateCheckinPreview() {
 window.prepareCheckin = async id => {
   const r = (window._reservationsCache||[]).find(x=>x.id===id);
   if (!r) return;
+  document.getElementById("checkoutWrap").style.display = "none";
   _checkinResa = r;
   const f = document.getElementById("checkinForm");
   f.elements.lang.value  = ["fr","en","it"].includes(r.lang) ? r.lang : "fr";
@@ -2955,6 +2993,81 @@ function initCheckinForm() {
   document.getElementById("checkinClose").addEventListener("click", () => {
     document.getElementById("checkinWrap").style.display = "none";
     _checkinResa = null;
+  });
+}
+
+// ── FICHE DE SORTIE ──
+// Textes et rendu : js/checkout-template.js.
+let _checkoutResa = null;
+
+function checkoutData() {
+  const r = _checkoutResa;
+  return { apt: r.apt, end: r.end, nom: (r.nom||r.tenant||"").trim(),
+           lang: document.getElementById("checkoutForm").elements.lang.value };
+}
+
+function updateCheckoutPreview() {
+  if (!_checkoutResa) return;
+  const d = checkoutData();
+  document.getElementById("checkoutPreview").innerHTML = CheckoutTemplate.isValid(d)
+    ? CheckoutTemplate.render(d) : "<p>Date de départ manquante dans la réservation.</p>";
+}
+
+window.prepareCheckout = id => {
+  const r = (window._reservationsCache||[]).find(x=>x.id===id);
+  if (!r) return;
+  document.getElementById("checkinWrap").style.display = "none";
+  _checkoutResa = r;
+  const f = document.getElementById("checkoutForm");
+  f.elements.lang.value  = ["fr","en","it"].includes(r.lang) ? r.lang : "fr";
+  f.elements.email.value = r.email||"";
+  f.elements.phone.value = r.phone||"";
+  document.getElementById("checkoutTitle").textContent =
+    `Fiche de sortie – ${r.nom||r.tenant||"locataire"} (${APT_LABELS[r.apt]||r.apt}, ${fmt(r.start)} → ${fmt(r.end)})`;
+  updateCheckoutPreview();
+  const wrap = document.getElementById("checkoutWrap");
+  wrap.style.display = "block";
+  wrap.scrollIntoView({ behavior: "smooth", block: "start" });
+};
+
+// Données de la fiche, ou null s'il manque la date de départ
+function checkoutReady() {
+  if (!_checkoutResa) return null;
+  const d = checkoutData();
+  if (!CheckoutTemplate.isValid(d)) { showToast("Date de départ manquante dans la réservation.","error"); return null; }
+  return d;
+}
+
+function initCheckoutForm() {
+  const f = document.getElementById("checkoutForm");
+  f.addEventListener("input", updateCheckoutPreview);
+  f.addEventListener("submit", e => e.preventDefault());
+  document.getElementById("checkoutEmail").addEventListener("click", async () => {
+    const d = checkoutReady();
+    if (!d) return;
+    const to = f.elements.email.value.trim();
+    if (!to || !f.elements.email.checkValidity()) { showToast("Indiquez une adresse email valide.","error"); return; }
+    if (!confirm(`Envoyer la fiche de sortie à ${to} ?`)) return;
+    const btn = document.getElementById("checkoutEmail");
+    btn.disabled = true;
+    try {
+      await sendEmail(EMAILJS_CONFIRM_TEMPLATE_ID, {
+        to_email: to, sujet: CheckoutTemplate.subject(d.lang), contenu: CheckoutTemplate.render(d)
+      });
+      showToast(`Fiche envoyée à ${to}.`,"success");
+    } catch (err) { console.warn("EmailJS error :", err); showToast("La fiche n'a pas pu être envoyée.","error"); }
+    btn.disabled = false;
+  });
+  document.getElementById("checkoutWhatsapp").addEventListener("click", () => {
+    const d = checkoutReady();
+    if (!d) return;
+    const number = toWhatsAppNumber(f.elements.phone.value);
+    if (!number) { showToast("Numéro non reconnu : ajoutez l'indicatif du pays (ex. +39…).","error"); return; }
+    window.open(`https://wa.me/${number}?text=${encodeURIComponent(CheckoutTemplate.whatsappText(d))}`, "_blank", "noopener");
+  });
+  document.getElementById("checkoutClose").addEventListener("click", () => {
+    document.getElementById("checkoutWrap").style.display = "none";
+    _checkoutResa = null;
   });
 }
 

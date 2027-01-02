@@ -56,7 +56,7 @@
       keys: {
         rdc:    ["2 clés vous attendent dans l’entrée. Chacune ouvre à la fois la porte de l’appartement et la porte sur la rue."],
         "2eme": ["Un jeu de clés est accroché au clou dans l’escalier : une clé pour la porte du 2e étage et une clé pour la porte sur la rue.",
-                 "Un second jeu se trouve dans la boîte à clefs du palier du 2e étage (même code que la boîte sur la rue)."]
+                 "Un second jeu se trouve dans la boîte à clefs du palier du 1er étage (même code que la boîte sur la rue)."]
       },
       doorTitle: "Porte d’entrée sur la rue",
       doorText: ["Pour bien fermer la porte, levez la poignée vers le haut.",
@@ -114,7 +114,7 @@
       keys: {
         rdc:    ["2 keys are waiting for you in the entrance. Each one opens both the apartment door and the street door."],
         "2eme": ["A set of keys hangs on the nail in the staircase: one key for the 2nd-floor door and one key for the street door.",
-                 "A second set is in the key box on the 2nd-floor landing (same code as the street key box)."]
+                 "A second set is in the key box on the 1st-floor landing, one floor above street level (same code as the street key box)."]
       },
       doorTitle: "Street door",
       doorText: ["To close the door properly, lift the handle upwards.",
@@ -172,7 +172,7 @@
       keys: {
         rdc:    ["2 chiavi la aspettano nell’ingresso. Ognuna apre sia la porta dell’appartamento sia la porta sulla strada."],
         "2eme": ["Un mazzo di chiavi è appeso al chiodo nelle scale: una chiave per la porta del 2° piano e una chiave per la porta sulla strada.",
-                 "Un secondo mazzo si trova nella cassetta portachiavi sul pianerottolo del 2° piano (stesso codice della cassetta sulla strada)."]
+                 "Un secondo mazzo si trova nella cassetta portachiavi sul pianerottolo del 1° piano (stesso codice della cassetta sulla strada)."]
       },
       doorTitle: "Porta d’ingresso sulla strada",
       doorText: ["Per chiudere bene la porta, sollevare la maniglia verso l’alto.",

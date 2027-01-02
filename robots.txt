@@ -4,5 +4,6 @@ Disallow: /pages/admin.html
 Disallow: /pages/famille.html
 Disallow: /pages/contrat.html
 Disallow: /pages/checkin.html
+Disallow: /pages/checkout.html
 
 Sitemap: https://maison-jacques-cecile.fr/sitemap.xml
