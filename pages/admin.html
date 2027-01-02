@@ -491,6 +491,11 @@
               <input type="text" name="code" maxlength="20" autocomplete="off" spellcheck="false">
               <p style="font-size:0.8rem;color:var(--gris);margin-top:0.35rem;">Gardé pour les prochaines fiches, dans l'espace privé de l'admin.</p>
             </div>
+            <div class="form-group">
+              <label>Solde à régler (€)</label>
+              <input type="text" inputmode="decimal" name="solde" placeholder="0,00" autocomplete="off">
+              <p id="checkinSoldeInfo" style="font-size:0.8rem;color:var(--gris);margin-top:0.35rem;"></p>
+            </div>
           </div>
           <div class="form-row">
             <div class="form-group">
@@ -2835,11 +2840,34 @@ let _checkinResa = null;
 let _checkinIban = "";     // prive/proprietaire, relu à chaque ouverture de la fiche
 let _checkinCode = null;   // dernier code lu ou enregistré ; null tant qu'il n'a pas pu être lu
 
+// Solde saisi, en euros : 0 si le champ est vide ou pour Abritel (rien à régler en direct),
+// NaN si la saisie n'est pas un montant
+function checkinSolde() {
+  if (_checkinResa.origine === "abritel") return 0;
+  const txt = document.getElementById("checkinForm").elements.solde.value
+    .replace(/[\s€]/g, "").replace(/\.(?=.*,)/g, "").replace(",", ".");
+  if (!txt) return 0;
+  return /^\d+(\.\d{1,2})?$/.test(txt) ? parseFloat(txt) : NaN;
+}
+
+// Propose le reste à payer de l'onglet Finances
+function fillCheckinSolde(r) {
+  const el = document.getElementById("checkinForm").elements.solde;
+  const abritel = r.origine === "abritel";
+  const reste = !abritel && r.finances ? Math.max(0, finReste(r.finances)) : null;
+  el.disabled = abritel;
+  el.value = reste === null ? "" : reste.toFixed(2).replace(".", ",");
+  document.getElementById("checkinSoldeInfo").textContent =
+      abritel ? "Réservation Abritel : pas de rubrique sur le règlement du solde."
+    : (reste === null ? "Aucun montant dans l'onglet Finances. " : "Repris de l'onglet Finances. ")
+      + "Vide ou à 0, la rubrique n'apparaît pas dans la fiche.";
+}
+
 function checkinData() {
   const f = document.getElementById("checkinForm"), r = _checkinResa;
   return { apt: r.apt, start: r.start, nom: (r.nom||r.tenant||"").trim(),
            lang: f.elements.lang.value, heure: f.elements.heure.value, code: f.elements.code.value.trim(),
-           iban: _checkinIban };
+           iban: _checkinIban, solde: checkinSolde() };
 }
 
 function updateCheckinPreview() {
@@ -2859,6 +2887,7 @@ window.prepareCheckin = async id => {
   f.elements.email.value = r.email||"";
   f.elements.phone.value = r.phone||"";
   f.elements.code.value  = _checkinCode||"";
+  fillCheckinSolde(r);
   document.getElementById("checkinTitle").textContent =
     `Fiche de check-in – ${r.nom||r.tenant||"locataire"} (${APT_LABELS[r.apt]||r.apt}, ${fmt(r.start)} → ${fmt(r.end)})`;
   updateCheckinPreview();
@@ -2883,7 +2912,8 @@ function checkinReady() {
   if (!CheckinTemplate.isValid(d)) { showToast("Date d'arrivée manquante dans la réservation.","error"); return null; }
   if (!d.heure) { showToast("Indiquez l'heure d'arrivée.","error"); return null; }
   if (!d.code)  { showToast("Indiquez le code de la boîte à clefs.","error"); return null; }
-  if (!d.iban)  { showToast("IBAN absent : vérifiez le réglage en bas de la page, puis rouvrez la fiche.","error"); return null; }
+  if (isNaN(d.solde)) { showToast("Solde non reconnu : indiquez un montant, par exemple 350,00.","error"); return null; }
+  if (d.solde > 0 && !d.iban) { showToast("IBAN absent : vérifiez le réglage en bas de la page, puis rouvrez la fiche.","error"); return null; }
   return d;
 }
 

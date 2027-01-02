@@ -3,10 +3,12 @@
    Script classique (non module) : expose window.CheckinTemplate.
    Utilisé par pages/admin.html (aperçu, email, WhatsApp) et pages/checkin.html.
 
-   Données : { apt, lang, start (YYYY-MM-DD), heure (HH:MM), code, iban, nom }
+   Données : { apt, lang, start (YYYY-MM-DD), heure (HH:MM), code, iban, solde, nom }
    Le code de la boîte à clefs n'est JAMAIS écrit ici (dépôt public) : il vient de
    Firestore (prive/checkin, admin seulement) et voyage dans le fragment (#c=…) du lien.
    De même pour l'IBAN : lu dans prive/proprietaire, transmis dans le fragment (&i=…).
+   `solde` : reste à payer en euros, transmis dans le fragment (&s=…). S'il est nul, la rubrique
+   du règlement disparaît, et ni le solde ni l'IBAN ne sont mis dans le lien.
    ============================================================ */
 (function () {
   const SITE_URL = "https://maison-jacques-cecile.fr";
@@ -66,7 +68,8 @@
         "2eme": ["La température se règle directement sur chacun des radiateurs, dans chaque pièce."]
       },
       payTitle: "Règlement du solde de la location",
-      payText:  "Si vous avez un solde du montant de la location, merci de le régler{iban}.",
+      payText:  "Merci de régler le solde du montant de la location, soit <strong>{solde}</strong>{iban}.",
+      payTextSansMontant: "Si vous avez un solde du montant de la location, merci de le régler{iban}.",
       skiTitle: "Skis et chaussures",
       ski: {
         rdc:    ["Déposez les skis et les chaussures dans le râtelier, sur le palier de la porte d’entrée."],
@@ -123,7 +126,8 @@
         "2eme": ["The temperature is set directly on each radiator, in each room."]
       },
       payTitle: "Payment of the rental balance",
-      payText:  "If you have an outstanding balance on the rental amount, please pay it{iban}.",
+      payText:  "Please pay the outstanding balance on the rental amount, i.e. <strong>{solde}</strong>{iban}.",
+      payTextSansMontant: "If you have an outstanding balance on the rental amount, please pay it{iban}.",
       skiTitle: "Skis and boots",
       ski: {
         rdc:    ["Please leave skis and boots in the rack on the landing by the entrance door."],
@@ -180,7 +184,8 @@
         "2eme": ["La temperatura si regola direttamente su ciascun radiatore, in ogni stanza."]
       },
       payTitle: "Pagamento del saldo dell’affitto",
-      payText:  "Se ha un saldo da versare sull’importo dell’affitto, la preghiamo di pagarlo{iban}.",
+      payText:  "La preghiamo di pagare il saldo dell’importo dell’affitto, pari a <strong>{solde}</strong>{iban}.",
+      payTextSansMontant: "Se ha un saldo da versare sull’importo dell’affitto, la preghiamo di pagarlo{iban}.",
       skiTitle: "Sci e scarponi",
       ski: {
         rdc:    ["Lasciare sci e scarponi nella rastrelliera sul pianerottolo della porta d’ingresso."],
@@ -204,6 +209,16 @@
     return /^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(s) ? s : "";
   }
 
+  // Solde en euros (0 s'il n'y a rien à payer), ou null s'il n'est pas précisé : liens envoyés
+  // avant l'ajout du montant, qui gardent l'ancien texte (payTextSansMontant)
+  function normalizeSolde(v) {
+    if (v === null || v === undefined || v === "") return null;
+    const n = Math.round(Number(v) * 100) / 100;
+    return n > 0 && n < 100000 ? n : 0;
+  }
+
+  const formatEuros = (x, lang) => new Intl.NumberFormat(LOCALES[lang], { style: "currency", currency: "EUR" }).format(x);
+
   function normalize(d) {
     return {
       ...d,
@@ -211,6 +226,7 @@
       heure: /^([01]\d|2[0-3]):[0-5]\d$/.test(d.heure || "") ? d.heure : HEURE_DEFAUT,
       code:  String(d.code ?? "").trim(),
       iban:  normalizeIban(d.iban),
+      solde: normalizeSolde(d.solde),
       nom:   String(d.nom ?? "").trim()
     };
   }
@@ -232,14 +248,15 @@
     return hhmm;
   }
 
-  // Lien de la fiche : aucune donnée personnelle du locataire ; le code et l'IBAN sont dans le fragment,
+  // Lien de la fiche : aucune donnée personnelle du locataire ; le code, l'IBAN et le solde sont dans le fragment,
   // que le navigateur n'envoie pas au serveur (et que la page retire de la mesure d'audience).
   function url(data) {
     const d = normalize(data);
     const q = new URLSearchParams({ apt: d.apt, d: d.start, h: d.heure, lang: d.lang });
     const h = new URLSearchParams();
     if (d.code) h.set("c", d.code);
-    if (d.iban) h.set("i", d.iban);
+    if (d.solde !== 0 && d.iban) h.set("i", d.iban);
+    if (d.solde) h.set("s", d.solde);
     return `${SITE_URL}/pages/checkin.html?${q}${h.toString() ? "#" + h : ""}`;
   }
 
@@ -256,6 +273,9 @@
     // Clés de l'appartement : au 2e, sous la photo de la porte (rubrique logement) ; au rdc, dans la rubrique Clés
     const aptKeys = t.keys[d.apt].map(p).join("");
     const iban = d.iban ? ` (IBAN <strong>${esc(d.iban.replace(/(.{4})(?=.)/g, "$1 "))}</strong>)` : "";
+    // Ni montant ni IBAN dans le lien : rien à régler
+    const pay = d.solde ? t.payText.replace("{solde}", () => esc(formatEuros(d.solde, d.lang)))
+              : d.solde === null && d.iban ? t.payTextSansMontant : "";
     let n = 0;
     const section = (title, body) =>
       `<div style="border-top:1px solid #E8D5B0;padding:16px 0 8px;">
@@ -278,7 +298,7 @@ ${section(t.floorTitle, p(`<strong>${apt.name}</strong>`) + p(apt.way) +
 ${section(t.doorTitle, p(t.doorText[0]) + photo("porte-rue-fermeture.jpg", t.closeAlt, 480) +
   t.doorText.slice(1).map(p).join(""))}
 ${section(t.heatTitle, t.heat[d.apt].map(p).join(""))}
-${section(t.payTitle, p(t.payText.replace("{iban}", () => iban)))}
+${pay ? section(t.payTitle, p(pay.replace("{iban}", () => iban))) : ""}
 ${section(t.skiTitle, t.ski[d.apt].map(p).join(""))}
 ${section(t.checkTitle, t.checkText.map(p).join("") +
   `<p style="margin:0 0 8px;">${link("tel:" + TEL.replace(/\s/g, ""), TEL)} · ${link(WHATSAPP, "WhatsApp")} · ${link("mailto:" + EMAIL, EMAIL)}</p>`)}
